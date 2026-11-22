@@ -1,0 +1,6 @@
+trial,restart_duration_s,restarted,gap_estimate_s
+1,0.01,True,0.01
+2,0.01,True,0.01
+3,0.01,True,0.01
+4,0.01,True,0.01
+5,0.01,True,0.01

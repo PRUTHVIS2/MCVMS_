@@ -1,0 +1,9 @@
+path,filename,duration_s,resolution,fps,codec,size_mb,scene,lighting,view,labelled_events,labeller,labelling_method
+test_data/events/car_dwell.mp4,car_dwell.mp4,41.3,1920x1080,30.0,h264,37.66,Campus Parking/Dwell area,Daylight,Elevated Surveillance Angle,1,Recorded ground-truth answer JSON,Manual timestamp / rule simulation
+test_data/events/car_exit.mp4,car_exit.mp4,5.9,1920x1080,30.0,h264,16.38,Campus Exit gate,Daylight,Elevated Surveillance Angle,1,Recorded ground-truth answer JSON,Manual timestamp / rule simulation
+test_data/events/car_exit_negative.mp4,car_exit_negative.mp4,5.9,1920x1080,30.0,h264,16.38,Campus Exit gate,Daylight,Elevated Surveillance Angle,0,Recorded ground-truth answer JSON,Manual timestamp / rule simulation
+test_videos/entry_17.mp4,entry_17.mp4,3432.0,2592x1944,20.0,hevc,1287.94,Campus Entry gate,Daylight,Elevated Surveillance Angle,0,N/A,N/A
+test_videos/exit_gate_17.mp4,exit_gate_17.mp4,3511.999,2688x1520,30.0,hevc,1657.76,Campus Exit gate,Daylight,Elevated Surveillance Angle,0,N/A,N/A
+test_videos/lib_enterance_17.mp4,lib_enterance_17.mp4,3598.15,2592x1944,20.0,hevc,1350.47,Library entrance,Daylight,Elevated Surveillance Angle,0,N/A,N/A
+test_videos/material_gate_18.mp4,material_gate_18.mp4,3296.3,2592x1944,20.0,hevc,958.03,Material gate,Daylight,Elevated Surveillance Angle,0,N/A,N/A
+test_videos/parking_view_18.mp4,parking_view_18.mp4,3598.0,2592x1944,20.0,hevc,1350.17,Campus Driveway/Gate,Daylight,Elevated Surveillance Angle,0,N/A,N/A

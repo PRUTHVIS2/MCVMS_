@@ -1,0 +1,7 @@
+category,files,code_lines,comment_lines,blank_lines,total_lines
+Backend (Python app),67,8813,253,1652,10718
+Backend Tests (Python),21,3453,403,785,4641
+Frontend Code (TS/TSX/JS/CSS),49,9125,262,994,10381
+Frontend Tests (Vitest/E2E),18,2456,149,389,2994
+Config (YAML),2,48,0,0,48
+Documentation (Markdown),10,603,94,101,798

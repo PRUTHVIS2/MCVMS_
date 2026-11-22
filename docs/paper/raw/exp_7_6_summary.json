@@ -1,0 +1,18 @@
+{
+  "total_clips_measured": 30,
+  "status_distribution": {
+    "ready": 29,
+    "incomplete": 1
+  },
+  "duration_error": {
+    "mean_s": 1.757,
+    "std_s": 4.584,
+    "max_s": 25.0,
+    "p50_s": 0.017
+  },
+  "bitrate_kbps": {
+    "mean": 14429.4,
+    "max": 16871.8
+  },
+  "disk_use_per_camera_hour_mb": 6192.42
+}

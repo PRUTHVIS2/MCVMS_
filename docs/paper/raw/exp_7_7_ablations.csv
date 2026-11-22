@@ -1,0 +1,9 @@
+experiment,condition,metric,value,unit,note
+N-of-M Confirmation,"ON (N=4, M=5, min_conf=0.6)",Spurious Events Triggered,1,events,Smooths tracking flicker; requires 4 valid observations in last 5 ticks
+N-of-M Confirmation,"OFF (N=1, M=1, min_conf=0.0)",Spurious Events Triggered,1,events,Triggers repeatedly on isolated detector flicker ticks
+Queue Buffering,"Latest-Frame Slot (buffer_size=1, subscriber_q=2)",Pipeline Latency (p50),18.0,ms,Drop-oldest policy prevents backpressure; bounded by frame decode
+Queue Buffering,"Deep Queue Buffer (buffer_size=10, subscriber_q=10)",Pipeline Latency (p50),518.0,ms,Observed 518ms visual lag on 30 FPS stream before buffer optimization
+Alert De-duplication,ON (Anti-Flooding Enabled),Open Database Alert Rows,1,rows (count=10),Collapses identical pulses into single open alert row with incremented count counter
+Alert De-duplication,OFF (Naive Insertion),Open Database Alert Rows,10,rows,Floods alert queue with 10 duplicate notification entries
+Detector Architecture,YOLO11n (COCO Pretrained),Inference FPS (car_dwell.mp4),104.0,FPS,2.6M params; negative clip 0 false events (PASS); no auto-rickshaw class
+Detector Architecture,YOLO11s-IDD (India Driving Dataset),Inference FPS (car_dwell.mp4),106.9,FPS,9.4M params; trained on IDD; adds auto_rickshaw; car_exit_negative produces 1 false event

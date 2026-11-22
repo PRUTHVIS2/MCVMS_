@@ -58,6 +58,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | 7 | Normal zone refuses action (422), special line zone + `line_crossing` rule (any vehicle), loop `car_exit.mp4` into cam01, watch event/alert/clip, `measure_latency`. | Passed | Real run with a car clip (looping 5.9 s, one camera): event, medium alert and clip appeared; dry run fired once. Heavy filter untested. Latency: 1 sample, 13 ms (service time only). Live event clips come out `incomplete` (cut at event time). |
 | 8 | Open the wall with two fake cameras; overlay matches video; unplug a camera and see status change. | Passed | Checkpoint findings addressed: stale box clear, status delay cut to 2.5-3.5s + instant client feedback, alert IST timestamp fix, buffer lag elimination, normal zone verified/recreated. |
 | 9 | Started the frontend and backend, triggered three events; filtered, played clips, acknowledged, marked one false alarm ,everything is working fine|Passed||
+
 ## Measured results (only real numbers, with the command that produced them)
 | Metric | Value | Command / script | Date |
 |---|---|---|---|
@@ -1455,3 +1456,49 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Backend pytest: 117/117 passed.
   - Vitest: 78/78 passed across 16 test files.
   - Playwright: 8/8 passed across `smoke.spec.ts` and `setup-wizard.spec.ts`.
+
+### 15-Minute 3-Camera Comparative Evaluation (Baseline YOLO11n vs Retrained IDD YOLO11s)
+- **Status:** PASSED (Analysis complete; pending human visual review of generated artifacts)
+- **Date:** 2026-11-13
+- **1. What was evaluated:**
+  - [MEASURED: evaluate_15min_cams.py] 15-minute evaluation (900.0 s of footage, 27k frames on cam01, 18k frames on cam03/cam04) conducted across 3 cameras with special line crossing rules:
+    - `cam01` (`exit_gate_17.mp4`, 27,000 frames)
+    - `cam03` (`entry_17.mp4`, 18,000 frames)
+    - `cam04` (`material_gate_18.mp4`, 18,000 frames)
+  - Models compared:
+    - Baseline: YOLO11n COCO (`yolo11n.pt`, classes: 0: person, 2: car, 3: two_wheeler, 5: bus, 7: truck)
+    - Retrained IDD: YOLO11s IDD (`data/models/detector_idd_best.pt`, classes: 0: person, 2: two_wheeler, 3: auto_rickshaw, 4: car, 5: bus, 6: truck)
+- **2. Unique Track Counts Lasting >= N Frames:**
+  - [MEASURED: count_unique_tracks.py] Track confirmation threshold $N$ from camera action configs ($N=4$ for cam01; $N=2$ for cam03/cam04):
+    - `cam01` (tracks $\ge 4$ frames):
+      - Baseline: person=1,252, bus=95, truck=177, car=28, two_wheeler=22 (Total unique tracks: 2,144)
+      - IDD: person=840, bus=134, truck=71, car=77, two_wheeler=120 (Total unique tracks: 1,639)
+    - `cam03` (tracks $\ge 2$ frames):
+      - Baseline: person=1,490, car=675, two_wheeler=301, truck=188, bus=61 (Total unique tracks: 3,086)
+      - IDD: person=1,399, car=328, auto_rickshaw=307, two_wheeler=795, truck=71, bus=28 (Total unique tracks: 3,214)
+    - `cam04` (tracks $\ge 2$ frames):
+      - Baseline: person=864, two_wheeler=231, car=106, truck=9, bus=23 (Total unique tracks: 1,387)
+      - IDD: person=722, auto_rickshaw=122, two_wheeler=404, car=115, bus=58, truck=5 (Total unique tracks: 1,527)
+- **3. Heavy Vehicle (Bus + Truck) Per-Frame Detection Counts:**
+  - [MEASURED: evaluate_15min_cams.py / eval_15min_*.json]
+    - `cam01`: Baseline = 32,090 (bus: 26,418, truck: 5,672) | IDD = 17,696 (bus: 9,457, truck: 8,239) [Delta: -14,394 / -44.9%]
+    - `cam03`: Baseline = 6,779 (bus: 2,209, truck: 4,570) | IDD = 3,337 (bus: 1,007, truck: 2,330) [Delta: -3,442 / -50.8%]
+    - `cam04`: Baseline = 931 (bus: 540, truck: 391) | IDD = 3,451 (bus: 3,336, truck: 115) [Delta: +2,520 / +270.7%]
+- **4. Rule Events & Close-Event Flags (<= 1.0 s):**
+  - [MEASURED: analyze_rule_events.py]
+    - `cam01`: Baseline fired 3 events; IDD fired 3 events. IDD Events #2 and #3 occurred at 802.40s and 802.60s (flagged: 0.20s apart).
+    - `cam03`: Baseline fired 10 events; IDD fired 11 events. Baseline Events #1 and #2 occurred at 113.25s (flagged: 0.00s apart). IDD fired 1 extra event at 351.00s (two_wheeler, conf 0.91).
+    - `cam04`: Baseline fired 91 events; IDD fired 140 events. Baseline had 4 pairs flagged <= 1.0s; IDD had 7 pairs flagged <= 1.0s.
+    - `cam04` IDD-Only Events: Exactly 49 events fired with no baseline event within 1.5s. Breakdown: 48 two_wheelers (98.0%), 1 car (2.0%).
+- **5. Visual Artifacts Saved to `data/`:**
+  - [MEASURED: generate_visual_artifacts.py]
+    - Full-frame event images with zone line and vehicle bounding box: 52 images in `data/events/*.jpg`.
+    - Auto-rickshaw contact sheets (30 random crops per camera): 3 contact sheets in `data/contact_sheets/*.jpg`.
+    - Heavy vehicle side-by-side comparison frames (10 per camera at baseline bus/truck timestamps): 30 images in `data/heavy_comparisons/*.jpg`.
+    - Saved JSON result files: `data/track_counts_15min.json`, `backend/data/eval_15min_*.json`.
+    
+ - **REAL TEST DONE BY HUMAN:**
+  - cam04 IDD-only: 24 bikes of 24 real bikes.
+  - cam03_idd_event_3 and cam03_idd_event_11 are both accurate but the bounding box for _11 are wrong.
+  - all the crops of auto rickshaws in data/contact_sheets/cam03_* and cam04_* are auto rickshaws.
+  - in heavy_comparison cant tell what is being detected as no label is vissible as it is too small or is not given at all

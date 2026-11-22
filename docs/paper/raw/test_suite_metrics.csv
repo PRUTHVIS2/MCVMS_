@@ -1,0 +1,8 @@
+suite,trial,total,passed,failed,skipped,time_s
+pytest (backend),1,118,118,0,0,30.35
+pytest (backend),2,118,118,0,0,28.94
+pytest (backend),3,118,118,0,0,28.81
+vitest (frontend unit),1,0,0,0,0,25.68
+vitest (frontend unit),2,0,0,0,0,1.88
+vitest (frontend unit),3,0,0,0,0,1.84
+playwright (frontend e2e),1,8,8,0,0,6.84

@@ -1,0 +1,3 @@
+metric,value,unit
+system_health_response_ms,27.57,ms
+backend_status,operational,status

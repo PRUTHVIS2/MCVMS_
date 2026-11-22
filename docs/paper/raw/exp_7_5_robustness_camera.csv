@@ -1,0 +1,11 @@
+trial,time_to_offline_s,time_to_online_s,offline_success,online_success
+1,0.31,4.08,True,True
+2,3.07,2.87,True,True
+3,3.11,2.88,True,True
+4,3.11,2.87,True,True
+5,3.09,2.88,True,True
+6,3.09,2.88,True,True
+7,3.09,3.28,True,True
+8,2.77,3.31,True,True
+9,2.8,2.86,True,True
+10,3.13,2.89,True,True

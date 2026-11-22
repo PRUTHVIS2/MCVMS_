@@ -1,0 +1,4 @@
+trial,samples,broadcast_hz,pipe_min_ms,pipe_avg_ms,pipe_p50_ms,pipe_p95_ms,pipe_max_ms,rel_min_ms,rel_avg_ms,rel_p50_ms,rel_p95_ms,rel_max_ms
+1,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+2,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+3,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
