@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as CamerasContext from '../../context/CamerasContext';
 import * as apiModule from '../../services/api';
 import { SetupPage } from './SetupPage';

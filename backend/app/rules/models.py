@@ -184,12 +184,30 @@ class EscalationRow(BaseModel):
 class ResponseSpec(BaseModel):
     """Response configuration when rule triggers."""
     severity: Literal["low", "medium", "critical"] = "medium"
-    pre_roll_s: float = 15.0
-    hold_s: float = 20.0
+    pre_roll_s: float | None = None
+    hold_s: float | None = None
     max_clip_min: float = 15.0
     cooldown_s: float = 300.0
     alert_ttl_min: float = 240.0
     escalation: list[EscalationRow] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def set_severity_clip_defaults(self) -> "ResponseSpec":
+        if self.pre_roll_s is None:
+            if self.severity == "low":
+                self.pre_roll_s = 0.0
+            elif self.severity == "medium":
+                self.pre_roll_s = 10.0
+            else:
+                self.pre_roll_s = 15.0
+        if self.hold_s is None:
+            if self.severity == "low":
+                self.hold_s = 0.0
+            elif self.severity == "medium":
+                self.hold_s = 10.0
+            else:
+                self.hold_s = 20.0
+        return self
 
 
 class RegisteredActionSpec(BaseModel):

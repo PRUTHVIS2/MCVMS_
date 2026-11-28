@@ -1,5 +1,4 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventsPage } from './EventsPage';
 import type { EventItem } from '../../types';
 import * as apiModule from '../../services/api';
@@ -148,5 +147,112 @@ describe('EventsPage Component', () => {
     await waitFor(() => {
       expect(falseAlarmSpy).toHaveBeenCalledWith('event_01', 'Shadow of tree triggered false positive');
     });
+  });
+
+  it('filters events by class dropdown box', async () => {
+    render(<EventsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+      expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+    });
+
+    const classSelect = screen.getByTestId('filter-class');
+
+    // Filter by 'car' -> only event_02 should remain
+    fireEvent.change(classSelect, { target: { value: 'car' } });
+    expect(screen.queryByTestId('event-row-event_01')).not.toBeInTheDocument();
+    expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+
+    // Filter by 'truck' -> only event_01 should remain
+    fireEvent.change(classSelect, { target: { value: 'truck' } });
+    expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    expect(screen.queryByTestId('event-row-event_02')).not.toBeInTheDocument();
+
+    // Reset to All Classes -> both appear
+    fireEvent.change(classSelect, { target: { value: '' } });
+    expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+  });
+
+  it('filters events based on date in the form of from : to in textbox', async () => {
+    render(<EventsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    });
+
+    const dateFromInput = screen.getByTestId('filter-date-from');
+    const dateToInput = screen.getByTestId('filter-date-to');
+
+    // Filter to a matching date range (2026-11-04 is the date of mockEvents)
+    fireEvent.change(dateFromInput, { target: { value: '2026-11-01' } });
+    fireEvent.change(dateToInput, { target: { value: '2026-11-05' } });
+
+    expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+
+    // Filter to an out-of-range date
+    fireEvent.change(dateFromInput, { target: { value: '2026-12-01' } });
+    fireEvent.change(dateToInput, { target: { value: '2026-12-31' } });
+
+    expect(screen.queryByTestId('event-row-event_01')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('event-row-event_02')).not.toBeInTheDocument();
+    expect(screen.getByText(/No events match the selected filters/i)).toBeInTheDocument();
+
+    // Clear filters using Reset button
+    const resetBtn = screen.getByTestId('btn-reset-filters');
+    fireEvent.click(resetBtn);
+
+    expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+  });
+
+  it('filters events based on time in the form of from : to in textbox', async () => {
+    render(<EventsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    });
+
+    const timeFromInput = screen.getByTestId('filter-time-from');
+    const timeToInput = screen.getByTestId('filter-time-to');
+
+    // event_01 started at 10:30 IST, event_02 started at 10:46 IST
+    // Filter to 10:00 to 10:40 -> only event_01 should match
+    fireEvent.change(timeFromInput, { target: { value: '10:00' } });
+    fireEvent.change(timeToInput, { target: { value: '10:40' } });
+
+    expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    expect(screen.queryByTestId('event-row-event_02')).not.toBeInTheDocument();
+
+    // Filter to 10:40 to 11:00 -> only event_02 should match
+    fireEvent.change(timeFromInput, { target: { value: '10:40' } });
+    fireEvent.change(timeToInput, { target: { value: '11:00' } });
+
+    expect(screen.queryByTestId('event-row-event_01')).not.toBeInTheDocument();
+    expect(screen.getByTestId('event-row-event_02')).toBeInTheDocument();
+  });
+
+  it('auto-splits "from : to" entered directly into single textbox', async () => {
+    render(<EventsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('event-row-event_01')).toBeInTheDocument();
+    });
+
+    const dateFromInput = screen.getByTestId('filter-date-from') as HTMLInputElement;
+    const dateToInput = screen.getByTestId('filter-date-to') as HTMLInputElement;
+
+    fireEvent.change(dateFromInput, { target: { value: '2026-11-01 : 2026-11-10' } });
+    expect(dateFromInput.value).toBe('2026-11-01');
+    expect(dateToInput.value).toBe('2026-11-10');
+
+    const timeFromInput = screen.getByTestId('filter-time-from') as HTMLInputElement;
+    const timeToInput = screen.getByTestId('filter-time-to') as HTMLInputElement;
+
+    fireEvent.change(timeFromInput, { target: { value: '09:00 : 17:00' } });
+    expect(timeFromInput.value).toBe('09:00');
+    expect(timeToInput.value).toBe('17:00');
   });
 });

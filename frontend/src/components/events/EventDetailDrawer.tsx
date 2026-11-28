@@ -64,9 +64,12 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     }
   };
 
+  const preRollS = event.severity === 'low' ? 0 : event.severity === 'medium' ? 10 : 15;
+  const holdS = event.severity === 'low' ? 0 : event.severity === 'medium' ? 10 : 20;
+
   const jumpToTrigger = () => {
     if (videoRef.current) {
-      videoRef.current.currentTime = 15.0; // 15s pre-roll trigger anchor
+      videoRef.current.currentTime = preRollS;
       videoRef.current.play().catch(() => {});
     }
   };
@@ -140,14 +143,16 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
             <div className="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300">
               <div className="flex items-center space-x-2">
                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                <span className="font-medium text-amber-400">Trigger Point: 15s (15s pre-roll + 20s hold)</span>
+                <span className="font-medium text-amber-400">
+                  Trigger Point: {preRollS}s ({preRollS}s pre-roll + {holdS}s hold)
+                </span>
               </div>
               <button
                 type="button"
                 onClick={jumpToTrigger}
                 className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded font-medium transition-colors"
               >
-                Jump to Trigger (15s)
+                Jump to Trigger ({preRollS}s)
               </button>
             </div>
           )}

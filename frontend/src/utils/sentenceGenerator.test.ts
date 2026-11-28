@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { formatScheduleDays, generateRuleSentence, formatDateDisplay } from './sentenceGenerator';
 import type { RegisteredActionSpec } from '../types';
 

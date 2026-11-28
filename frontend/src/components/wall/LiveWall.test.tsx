@@ -1,5 +1,4 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
 import { LiveWall } from './LiveWall';
 import * as CamerasContext from '../../context/CamerasContext';
 import { Camera } from '../../types';

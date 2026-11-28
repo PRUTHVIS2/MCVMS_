@@ -67,6 +67,12 @@ const SEVERITIES: { id: AlertSeverity; label: string; activeClass: string }[] = 
   { id: 'critical', label: 'Critical', activeClass: 'border-red-500 bg-red-500/20 text-red-400' },
 ];
 
+export const SEVERITY_CLIP_DEFAULTS: Record<AlertSeverity, { pre_roll_s: number; hold_s: number }> = {
+  low: { pre_roll_s: 0, hold_s: 0 },
+  medium: { pre_roll_s: 10, hold_s: 10 },
+  critical: { pre_roll_s: 15, hold_s: 20 },
+};
+
 function isoToDisplay(iso?: string | null): string {
   if (!iso) return '';
   const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -187,8 +193,8 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
         schedule: sched,
         response: {
           severity: 'medium',
-          pre_roll_s: 15,
-          hold_s: 20,
+          pre_roll_s: 10,
+          hold_s: 10,
           max_clip_min: 15,
           cooldown_s: 300,
           alert_ttl_min: 240,
@@ -205,8 +211,8 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
         schedule: null,
         response: {
           severity: 'low',
-          pre_roll_s: 15,
-          hold_s: 20,
+          pre_roll_s: 0,
+          hold_s: 0,
           max_clip_min: 15,
           cooldown_s: 300,
           alert_ttl_min: 180,
@@ -223,8 +229,8 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
         schedule: null,
         response: {
           severity: 'medium',
-          pre_roll_s: 15,
-          hold_s: 20,
+          pre_roll_s: 10,
+          hold_s: 10,
           max_clip_min: 15,
           cooldown_s: 300,
           alert_ttl_min: 180,
@@ -263,8 +269,8 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
         schedule: null,
         response: {
           severity: 'low',
-          pre_roll_s: 15,
-          hold_s: 20,
+          pre_roll_s: 0,
+          hold_s: 0,
           max_clip_min: 15,
           cooldown_s: 60,
           alert_ttl_min: 120,
@@ -420,12 +426,18 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
                   <button
                     key={sev.id}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const defs = SEVERITY_CLIP_DEFAULTS[sev.id];
                       updateSpec((p) => ({
                         ...p,
-                        response: { ...p.response, severity: sev.id },
-                      }))
-                    }
+                        response: {
+                          ...p.response,
+                          severity: sev.id,
+                          pre_roll_s: defs.pre_roll_s,
+                          hold_s: defs.hold_s,
+                        },
+                      }));
+                    }}
                     className={`flex-1 py-1.5 px-3 rounded text-xs font-semibold border transition-all ${
                       isSelected
                         ? sev.activeClass
@@ -839,7 +851,7 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
             <label className="text-[11px] text-slate-400 block mb-1">Pre-roll clip (seconds)</label>
             <input
               type="number"
-              value={spec.response.pre_roll_s ?? 15}
+              value={spec.response.pre_roll_s ?? SEVERITY_CLIP_DEFAULTS[spec.response.severity].pre_roll_s}
               onChange={(e) =>
                 updateSpec((p) => ({
                   ...p,
@@ -847,6 +859,7 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
                 }))
               }
               className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200"
+              data-testid="input-pre-roll"
             />
           </div>
 
@@ -854,7 +867,7 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
             <label className="text-[11px] text-slate-400 block mb-1">Hold clip (seconds)</label>
             <input
               type="number"
-              value={spec.response.hold_s ?? 20}
+              value={spec.response.hold_s ?? SEVERITY_CLIP_DEFAULTS[spec.response.severity].hold_s}
               onChange={(e) =>
                 updateSpec((p) => ({
                   ...p,
@@ -862,6 +875,7 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
                 }))
               }
               className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200"
+              data-testid="input-hold"
             />
           </div>
         </div>

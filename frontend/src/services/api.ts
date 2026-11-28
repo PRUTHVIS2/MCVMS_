@@ -333,12 +333,16 @@ class ApiClient {
     camera_id?: string;
     severity?: string;
     status?: string;
+    from_ts?: number;
+    to_ts?: number;
     limit?: number;
   }): Promise<EventItem[]> {
     const params = new URLSearchParams();
     if (filters?.camera_id) params.append('camera_id', filters.camera_id);
     if (filters?.severity) params.append('severity', filters.severity);
     if (filters?.status) params.append('status', filters.status);
+    if (filters?.from_ts != null) params.append('from_ts', String(filters.from_ts));
+    if (filters?.to_ts != null) params.append('to_ts', String(filters.to_ts));
     if (filters?.limit) params.append('limit', String(filters.limit));
     const qs = params.toString() ? `?${params.toString()}` : '';
     return this.request<EventItem[]>(`/events${qs}`);

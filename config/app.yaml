@@ -7,7 +7,17 @@ paths:
 media: {}
 analysis:
   track_broadcast_hz: 25  # Target frequency (Hz) for broadcasting live bounding box tracks over WebSocket for UI overlay (default: 25 Hz / 40 ms)
-models: {}
+models:
+  vehicle_detector: detector_idd_best.pt
+  class_map:
+    0: person
+    2: two_wheeler
+    3: auto_rickshaw
+    4: car
+    5: bus
+    6: truck
+  detector:
+    weights: detector_idd_best.pt
 heavy_categories: [truck, bus]
 vehicles: {}
 attributes: {}

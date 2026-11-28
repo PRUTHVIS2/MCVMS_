@@ -240,9 +240,9 @@ export interface RegisteredActionSpec {
   subject: RuleSubject;
   trigger: RuleTrigger;
   confirm?: RuleConfirm;
-  schedule?: RuleSchedule;
-  valid?: RuleValidRange;
-  exemptions?: RuleExemptions;
+  schedule?: RuleSchedule | null;
+  valid?: RuleValidRange | null;
+  exemptions?: RuleExemptions | null;
   response: RuleResponse;
 }
 

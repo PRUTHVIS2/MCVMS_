@@ -3,8 +3,23 @@ import type { EventItem, EventSeverity, EventStatus } from '../../types';
 import { api } from '../../services/api';
 import { wsService } from '../../services/websocket';
 import { useCameras } from '../../context/CamerasContext';
-import { formatLocalDateTime } from '../../utils/date';
+import {
+  formatLocalDateTime,
+  getLocalDateString,
+  getLocalTimeString,
+  normalizeDateInput,
+  normalizeTimeInput,
+} from '../../utils/date';
 import { EventDetailDrawer } from './EventDetailDrawer';
+
+const CLASSES = [
+  { value: 'person', label: 'Person' },
+  { value: 'car', label: 'Car' },
+  { value: 'truck', label: 'Truck' },
+  { value: 'bus', label: 'Bus' },
+  { value: 'two_wheeler', label: 'Two Wheeler' },
+  { value: 'auto_rickshaw', label: 'Auto Rickshaw' },
+];
 
 export const EventsPage: React.FC = () => {
   const { cameras } = useCameras();
@@ -16,6 +31,11 @@ export const EventsPage: React.FC = () => {
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const [selectedClass, setSelectedClass] = useState<string>('');
+  const [fromDate, setFromDate] = useState<string>('');
+  const [toDate, setToDate] = useState<string>('');
+  const [fromTime, setFromTime] = useState<string>('');
+  const [toTime, setToTime] = useState<string>('');
 
   // Selected event for detail drawer
   const [activeEvent, setActiveEvent] = useState<EventItem | null>(null);
@@ -62,6 +82,112 @@ export const EventsPage: React.FC = () => {
       unsubEventUpdated();
     };
   }, [activeEvent]);
+
+  const handleDateFromChange = (val: string) => {
+    if (val.includes(':')) {
+      const parts = val.split(':');
+      setFromDate(parts[0].trim());
+      if (parts.length > 1 && parts[1].trim()) {
+        setToDate(parts[1].trim());
+      }
+    } else {
+      setFromDate(val);
+    }
+  };
+
+  const handleTimeFromChange = (val: string) => {
+    if (val.includes(' : ') || val.includes(' - ')) {
+      const delimiter = val.includes(' : ') ? ' : ' : ' - ';
+      const parts = val.split(delimiter);
+      setFromTime(parts[0].trim());
+      if (parts.length > 1 && parts[1].trim()) {
+        setToTime(parts[1].trim());
+      }
+    } else if ((val.match(/:/g) || []).length >= 3) {
+      const parts = val.split(':');
+      if (parts.length >= 4) {
+        setFromTime(`${parts[0]}:${parts[1]}`);
+        setToTime(`${parts[2]}:${parts[3]}`);
+      } else {
+        setFromTime(val);
+      }
+    } else {
+      setFromTime(val);
+    }
+  };
+
+  const matchesClass = (ev: EventItem, targetClass: string): boolean => {
+    if (!targetClass) return true;
+    const target = targetClass.toLowerCase();
+    const subj = ev.subject || {};
+    const c = String(subj.category || subj.cls || subj.class || subj.kind || '').toLowerCase();
+    if (c === target) return true;
+    if (target === 'truck' && (c === 'truck' || subj.heavy === true || ev.kind.toLowerCase().includes('truck') || ev.kind.toLowerCase().includes('heavy'))) return true;
+    if (target === 'bus' && (c === 'bus' || ev.kind.toLowerCase().includes('bus'))) return true;
+    if (target === 'car' && (c === 'car' || ev.kind.toLowerCase().includes('car'))) return true;
+    if (target === 'person' && (c === 'person' || ev.kind.toLowerCase().includes('person'))) return true;
+    if (target === 'two_wheeler' && (c === 'two_wheeler' || c === 'motorcycle' || ev.kind.toLowerCase().includes('two_wheeler'))) return true;
+    if (target === 'auto_rickshaw' && (c === 'auto_rickshaw' || ev.kind.toLowerCase().includes('auto_rickshaw') || ev.kind.toLowerCase().includes('rickshaw'))) return true;
+    return false;
+  };
+
+  const normFromDate = normalizeDateInput(fromDate);
+  const normToDate = normalizeDateInput(toDate);
+
+  const matchesDate = (ev: EventItem): boolean => {
+    if (!normFromDate && !normToDate) return true;
+    const evDate = getLocalDateString(ev.started_at);
+    if (normFromDate && evDate < normFromDate) return false;
+    if (normToDate && evDate > normToDate) return false;
+    return true;
+  };
+
+  const normFromTime = normalizeTimeInput(fromTime);
+  const normToTime = normalizeTimeInput(toTime);
+
+  const matchesTime = (ev: EventItem): boolean => {
+    if (!normFromTime && !normToTime) return true;
+    const evTime = getLocalTimeString(ev.started_at);
+    if (normFromTime && normToTime) {
+      if (normFromTime <= normToTime) {
+        return evTime >= normFromTime && evTime <= normToTime;
+      } else {
+        return evTime >= normFromTime || evTime <= normToTime;
+      }
+    }
+    if (normFromTime) return evTime >= normFromTime;
+    if (normToTime) return evTime <= normToTime;
+    return true;
+  };
+
+  const filteredEvents = events.filter((ev) => {
+    if (selectedClass && !matchesClass(ev, selectedClass)) return false;
+    if (!matchesDate(ev)) return false;
+    if (!matchesTime(ev)) return false;
+    return true;
+  });
+
+  const hasActiveFilters = Boolean(
+    selectedCameraId ||
+    selectedSeverity ||
+    selectedStatus ||
+    selectedClass ||
+    fromDate ||
+    toDate ||
+    fromTime ||
+    toTime
+  );
+
+  const handleResetFilters = () => {
+    setSelectedCameraId('');
+    setSelectedSeverity('');
+    setSelectedStatus('');
+    setSelectedClass('');
+    setFromDate('');
+    setToDate('');
+    setFromTime('');
+    setToTime('');
+  };
 
   const getSeverityBadgeClass = (severity: EventSeverity) => {
     switch (severity) {
@@ -152,11 +278,97 @@ export const EventsPage: React.FC = () => {
               <option value="resolved">Resolved</option>
             </select>
           </div>
+
+          {/* Class Filter */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              Class
+            </label>
+            <select
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              data-testid="filter-class"
+              className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+            >
+              <option value="">All Classes</option>
+              {CLASSES.map((cls) => (
+                <option key={cls.value} value={cls.value}>
+                  {cls.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Filter (from : to) */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              Date (from : to)
+            </label>
+            <div className="flex items-center space-x-1">
+              <input
+                type="text"
+                placeholder="From date"
+                value={fromDate}
+                onChange={(e) => handleDateFromChange(e.target.value)}
+                data-testid="filter-date-from"
+                aria-label="From date"
+                className="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+              <span className="text-slate-500 text-xs font-bold px-0.5">:</span>
+              <input
+                type="text"
+                placeholder="To date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                data-testid="filter-date-to"
+                aria-label="To date"
+                className="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+
+          {/* Time Filter (from : to) */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              Time (from : to)
+            </label>
+            <div className="flex items-center space-x-1">
+              <input
+                type="text"
+                placeholder="From time"
+                value={fromTime}
+                onChange={(e) => handleTimeFromChange(e.target.value)}
+                data-testid="filter-time-from"
+                aria-label="From time"
+                className="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+              <span className="text-slate-500 text-xs font-bold px-0.5">:</span>
+              <input
+                type="text"
+                placeholder="To time"
+                value={toTime}
+                onChange={(e) => setToTime(e.target.value)}
+                data-testid="filter-time-to"
+                aria-label="To time"
+                className="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center space-x-2">
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              data-testid="btn-reset-filters"
+              className="px-2.5 py-1 text-xs text-amber-400 hover:text-amber-300 bg-slate-800 hover:bg-slate-750 border border-slate-700 rounded-lg transition-colors font-medium mr-1"
+            >
+              Clear filters
+            </button>
+          )}
           <span className="text-xs text-slate-400 font-mono">
-            {events.length} {events.length === 1 ? 'event' : 'events'}
+            {filteredEvents.length} of {events.length} {events.length === 1 ? 'event' : 'events'}
           </span>
           <button
             type="button"
@@ -192,6 +404,23 @@ export const EventsPage: React.FC = () => {
               Events triggered by rule conditions will appear here in real-time.
             </p>
           </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-500 text-center">
+            <svg className="w-12 h-12 mb-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <p className="text-sm font-medium text-slate-300">No events match the selected filters</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Try adjusting or clearing your class, date, or time filters.
+            </p>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="mt-3 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-lg text-xs font-medium border border-slate-700 transition-colors"
+            >
+              Clear all filters
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-300 divide-y divide-slate-800">
@@ -207,7 +436,7 @@ export const EventsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {events.map((ev) => {
+                {filteredEvents.map((ev) => {
                   const subjectSummary = ev.subject
                     ? Object.entries(ev.subject)
                         .map(([k, v]) => `${k}: ${v}`)

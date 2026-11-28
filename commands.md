@@ -175,3 +175,104 @@ To measure live bounding box latency and profile pipeline stages against an acti
 ```powershell
 $env:PYTHONPATH="backend"; backend\.venv\Scripts\python -m app.tools.measure_box_lag --camera cam01 --duration 5 --profile-stages
 ```
+
+---
+
+## 7. Looping Test Videos (`test_videos/`) via FFmpeg & Fake Camera
+
+Commands to stream each of the 3 recorded test videos from `test_videos/` in an infinite loop over RTSP to MediaMTX (`rtsp://localhost:8554/...`).
+
+> [!NOTE]
+> **Check your terminal working directory!**
+> - If your terminal prompt is at `PS C:\Projects\cctv>`, run `cd MCVMS_` first, or prefix the paths with `MCVMS_/test_videos/...`.
+> - If your terminal is at `PS C:\Projects\cctv\MCVMS_>`, the relative path `test_videos/...` works directly.
+
+### A. `entry_17.mp4` (Entrance Gate)
+
+Publishes `entry_17.mp4` in an infinite loop to `rtsp://localhost:8554/cam03`.
+
+#### Raw FFmpeg:
+- **From `C:\Projects\cctv>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/entry_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam03
+  ```
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i test_videos/entry_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam03
+  ```
+
+#### Via `fake_camera.py`:
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  backend\.venv\Scripts\python backend\app\tools\fake_camera.py test_videos/entry_17.mp4 --cam cam03
+  ```
+- **From `backend` Directory:**
+  ```powershell
+  cd backend
+  .venv\Scripts\python -m app.tools.fake_camera ../test_videos/entry_17.mp4 --cam cam03
+  ```
+
+---
+
+### B. `exit_gate_17.mp4` (Exit Gate)
+
+Publishes `exit_gate_17.mp4` in an infinite loop to `rtsp://localhost:8554/cam01`.
+
+#### Raw FFmpeg:
+- **From `C:\Projects\cctv>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/exit_gate_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 30 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam01
+  ```
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i test_videos/exit_gate_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 30 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam01
+  ```
+
+#### Via `fake_camera.py`:
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  backend\.venv\Scripts\python backend\app\tools\fake_camera.py test_videos/exit_gate_17.mp4 --cam cam01
+  ```
+- **From `backend` Directory:**
+  ```powershell
+  cd backend
+  .venv\Scripts\python -m app.tools.fake_camera ../test_videos/exit_gate_17.mp4 --cam cam01
+  ```
+
+---
+
+### C. `material_gate_18.mp4` (Material Gate)
+
+Publishes `material_gate_18.mp4` in an infinite loop to `rtsp://localhost:8554/cam04`.
+
+#### Raw FFmpeg:
+- **From `C:\Projects\cctv>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/material_gate_18.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam04
+  ```
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  ffmpeg -re -stream_loop -1 -i test_videos/material_gate_18.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam04
+  ```
+
+#### Via `fake_camera.py`:
+- **From `C:\Projects\cctv\MCVMS_>`:**
+  ```powershell
+  backend\.venv\Scripts\python backend\app\tools\fake_camera.py test_videos/material_gate_18.mp4 --cam cam04
+  ```
+- **From `backend` Directory:**
+  ```powershell
+  cd backend
+  .venv\Scripts\python -m app.tools.fake_camera ../test_videos/material_gate_18.mp4 --cam cam04
+  ```
+
+---
+
+### Looping All 3 Streams Concurrently (from `C:\Projects\cctv>`)
+
+| Terminal | Video File | Stream Target | FFmpeg Command |
+|---|---|---|---|
+| **Terminal A** | `entry_17.mp4` | `rtsp://localhost:8554/cam03` | `ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/entry_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam03` |
+| **Terminal B** | `exit_gate_17.mp4` | `rtsp://localhost:8554/cam01` | `ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/exit_gate_17.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 30 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam01` |
+| **Terminal C** | `material_gate_18.mp4` | `rtsp://localhost:8554/cam04` | `ffmpeg -re -stream_loop -1 -i MCVMS_/test_videos/material_gate_18.mp4 -an -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v 4M -maxrate 4M -bufsize 8M -g 30 -r 20 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam04` |
+

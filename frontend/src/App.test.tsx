@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
 import App from './App';
 import * as AuthContext from './context/AuthContext';
 import { User } from './types';

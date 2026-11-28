@@ -1455,3 +1455,42 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Backend pytest: 117/117 passed.
   - Vitest: 78/78 passed across 16 test files.
   - Playwright: 8/8 passed across `smoke.spec.ts` and `setup-wizard.spec.ts`.
+
+### Step 10 & Events Filter Update: Severity Clip Defaults & Advanced Event Filters
+- **Status:** PASSED
+- **Date:** 2026-11-14
+- **1. What was built:**
+  - **Severity-Based Clip Size Defaults:**
+    - Updated Rule Builder (`frontend/src/components/setup/RuleBuilder.tsx`):
+      - `low`: Default clip size is 0 (`pre_roll_s = 0`, `hold_s = 0`).
+      - `medium`: Default clip size is 10s pre-roll + 10s hold (`pre_roll_s = 10`, `hold_s = 10`).
+      - `critical`: Retains default 15s pre-roll + 20s hold (`pre_roll_s = 15`, `hold_s = 20`).
+    - Handled automatic application when switching severity buttons, updating presets, and binding inputs with `data-testid="input-pre-roll"` and `data-testid="input-hold"`.
+    - Backend schema default fallback (`backend/app/rules/models.py`) via Pydantic model validator on `ResponseSpec`.
+    - Updated backend rule templates (`backend/app/api/templates.py`).
+    - Event recorder safeguard (`backend/app/services/events.py`): skips zero/negative duration clip generation cleanly with `clip_id = None`.
+    - Event detail drawer dynamic trigger marker (`frontend/src/components/events/EventDetailDrawer.tsx`): dynamically points at 0s for low, 10s for medium, and 15s for critical.
+  - **Advanced Events & Clips Filtering:**
+    - Class dropdown filter (`frontend/src/components/events/EventsPage.tsx` with `data-testid="filter-class"`): allows filtering by `All Classes`, `person`, `car`, `truck`, `bus`, `two_wheeler`, `auto_rickshaw`.
+    - Date range filter (`from : to`) with `data-testid="filter-date-from"` and `data-testid="filter-date-to"`. Supports YYYY-MM-DD and DD/MM/YYYY in Asia/Kolkata timezone.
+    - Time range filter (`from : to`) with `data-testid="filter-time-from"` and `data-testid="filter-time-to"`. Supports HH:MM 24h format and overnight crossing spans.
+    - Automatic split parsing: typing or pasting `from : to` into either input automatically populates both fields.
+    - "Clear filters" button with `data-testid="btn-reset-filters"`.
+- **2. Files added/changed:**
+  - `frontend/src/components/setup/RuleBuilder.tsx` & `RuleBuilder.test.tsx`
+  - `frontend/src/components/events/EventsPage.tsx` & `EventsPage.test.tsx`
+  - `frontend/src/components/events/EventDetailDrawer.tsx`
+  - `frontend/src/utils/date.ts` & `date.test.ts`
+  - `frontend/src/types/index.ts`
+  - `frontend/src/components/setup/SetupWizard.tsx`
+  - `frontend/src/services/api.ts`
+  - `backend/app/rules/models.py`
+  - `backend/app/api/templates.py`
+  - `backend/app/services/events.py`
+  - `PROGRESS.md`
+- **3. Test Results:**
+  - Backend pytest: 117 passed, 1 skipped (100% green).
+  - Vitest: 87 passed across all 16 test files (100% green).
+  - Playwright: 8/8 passed across smoke and setup wizard suites.
+  - TypeScript build (`tsc -b && vite build`): 0 errors.
+
