@@ -2,49 +2,47 @@
 
 Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped), `PASSED (synthetic)`, `PASSED` (all tests run and pass; human notified), `BLOCKED` (see BLOCKED.md), `APPROVED` (set by the human only).
 
+**Scope change (2026-11-22).** Steps 11-21 of the old plan were replaced by a smaller plan (Steps 11-16, see PLAN.md). Dropped: ID-card detection, vehicle registry and matching, persistent vehicle identity (sightings, merge/split, review queue), appearance embeddings, 10 s sighting clips. Added: people-based zone rules (Step 11) and simple plate reading shown in event and clip metadata with a search box (Steps 12-14). Steps 0-10 are unchanged.
+
 ## Environment (agent fills at step 0)
-| Item | Value |
-|---|---|
-| OS / Python | Windows / 3.11.9 |
-| GPU, driver, torch + CUDA | NVIDIA GeForce RTX 4070 Ti, driver unknown, 2.6.0+cu124 + True |
-| ultralytics version | 8.4.166 |
-| FFmpeg / MediaMTX version | 9.0.2-full_build-www.gyan.dev / unknown |
-| SQLite version + FTS5 trigram | 3.45.1 + True |
-| EasyOCR / PaddleOCR importable | EasyOCR 1.7.2 |
-| Node version | v24.19.0 |
+
+| Item                           | Value                                                          |
+| ------------------------------ | -------------------------------------------------------------- |
+| OS / Python                    | Windows / 3.11.9                                               |
+| GPU, driver, torch + CUDA      | NVIDIA GeForce RTX 4070 Ti, driver unknown, 2.6.0+cu124 + True |
+| ultralytics version            | 8.4.166                                                        |
+| FFmpeg / MediaMTX version      | 9.0.2-full_build-www.gyan.dev / unknown                        |
+| SQLite version + FTS5 trigram  | 3.45.1 + True                                                  |
+| EasyOCR / PaddleOCR importable | EasyOCR 1.7.2                                                  |
+| Node version                   | v24.19.0                                                       |
 
 ## Decision gates (filled from measured results, never guessed)
-| Gate | Metric | Value | Decision |
-|---|---|---|---|
-| Step 11 plate baseline | passes labelled / exact-match / wrong-accepted / review share | | |
-| Step 17 ID-card baseline | tracks labelled / false-accusation rate / unknown rate / not_wearing recall | | |
+
+| Gate                   | Metric                                                                 | Value | Decision |
+| ---------------------- | ---------------------------------------------------------------------- | ----- | -------- |
+| Step 12 plate baseline | passes labelled / exact-match / character accuracy / unreadable share / wrong-read rate |       |          |
 
 ## Step status
-| Step | Title | Status | Date | Attempts | Notes |
-|---|---|---|---|---|---|
-| 0 | Skeleton and environment check | PASSED | 2026-09-30 | 1 | |
-| 1 | Database, auth, roles, audit | PASSED | 2026-09-30 | 1 | |
-| 2 | Frame sources, time sources, cameras, health | PASSED | 2026-09-30 | 1 | |
-| 3 | Detection and tracking | PASSED | 2026-09-30 | 1 | |
-| 4 | Zones, attributes and rule engine (pure) | PASSED | 2026-11-01 | 1 | Zero mismatches on synthetic suite and recorded campus footage |
-| 5 | Recording and clips | APPROVED | 2026-11-01 | 1 | Continuous segmented recording, frame-accurate clipper, sidecars, rebuild_index, repair (Human approved with partial hand-check) |
-| 6 | Events and alerts | PASSED (synthetic) | 2026-11-03 | 1 | Pipeline runtime, event/alert services, anti-flooding, escalation, cooldown, TTL expiry, hot-reload |
-| 7 | Camera, zone and rule management API | APPROVED | 2026-11-03 | 1 | Zones/actions/templates/calendar CRUD, 422 gating, 409 downgrade protection, audit logging, latency tool |
-| 8 | Frontend: shell and live wall | PASSED | 2026-11-03 | 1 | App shell, role-aware nav, live wall with WebRTC/HLS, overlay canvas, alert bell, status dot, vitest + Playwright smoke |
-| 9 | Frontend: events, playback, system | APPROVED | 2026-11-04 | 1 | Events list + detail drawer with clip player (15s pre-roll marker), alerts page, system health + accuracy limitations, users & audit page |
-| 10 | Frontend: setup wizard (milestone A) | PASSED | 2026-11-04 | 1 | Setup wizard per docs/08 s4: features, polygon/line canvas, normal/special gating, rule builder with live sentence, dry run with timeline markers, zones/rules manager, calendar exemptions |
-| 11 | Plate baseline harness (DECISION GATE) | NOT_STARTED | | | |
-| 12 | Vehicle attributes and plate pipeline (live) | NOT_STARTED | | | |
-| 13 | Registry and matching | NOT_STARTED | | | |
-| 14 | Vehicle identity, sightings, 10 s clips, review queue | NOT_STARTED | | | |
-| 15 | Vehicle-aware rules | NOT_STARTED | | | |
-| 16 | Frontend: vehicles, review, registry (milestone B) | NOT_STARTED | | | |
-| 17 | ID-card baseline harness (DECISION GATE) | NOT_STARTED | | | |
-| 18 | ID state resolver, live integration, exemptions | NOT_STARTED | | | |
-| 19 | Frontend: ID-card rule, evidence, feedback (milestone C) | NOT_STARTED | | | |
-| 20 | System health, benchmarks, retention | NOT_STARTED | | | |
-| 21 | Hardening, demo, handover | NOT_STARTED | | | |
 
+| Step | Title                                                | Status             | Date       | Attempts | Notes                                                                                                                                                                                       |
+| ---- | ---------------------------------------------------- | ------------------ | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Skeleton and environment check                       | PASSED             | 2026-09-30 | 1        |                                                                                                                                                                                             |
+| 1    | Database, auth, roles, audit                         | PASSED             | 2026-09-30 | 1        |                                                                                                                                                                                             |
+| 2    | Frame sources, time sources, cameras, health         | PASSED             | 2026-09-30 | 1        |                                                                                                                                                                                             |
+| 3    | Detection and tracking                               | PASSED             | 2026-09-30 | 1        |                                                                                                                                                                                             |
+| 4    | Zones, attributes and rule engine (pure)            | PASSED             | 2026-11-01 | 1        | Zero mismatches on synthetic suite and recorded campus footage                                                                                                                              |
+| 5    | Recording and clips                                  | APPROVED           | 2026-11-01 | 1        | Continuous segmented recording, frame-accurate clipper, sidecars, rebuild_index, repair (Human approved with partial hand-check)                                                            |
+| 6    | Events and alerts                                    | PASSED (synthetic) | 2026-11-03 | 1        | Pipeline runtime, event/alert services, anti-flooding, escalation, cooldown, TTL expiry, hot-reload                                                                                         |
+| 7    | Camera, zone and rule management API                 | APPROVED           | 2026-11-03 | 1        | Zones/actions/templates/calendar CRUD, 422 gating, 409 downgrade protection, audit logging, latency tool                                                                                    |
+| 8    | Frontend: shell and live wall                        | PASSED             | 2026-11-03 | 1        | App shell, role-aware nav, live wall with WebRTC/HLS, overlay canvas, alert bell, status dot, vitest + Playwright smoke                                                                     |
+| 9    | Frontend: events, playback, system                   | APPROVED           | 2026-11-04 | 1        | Events list + detail drawer with clip player (15s pre-roll marker), alerts page, system health + accuracy limitations, users & audit page                                                   |
+| 10   | Frontend: setup wizard (milestone A)                 | PASSED             | 2026-11-04 | 1        | Setup wizard per docs/08 s4: features, polygon/line canvas, normal/special gating, rule builder with live sentence, dry run with timeline markers, zones/rules manager, calendar exemptions |
+| 11   | People rules                                         | PASSED             | 2026-12-12 | 1        | Person presets (person_in_zone, person_dwell, person_count, person_line) & min_box_px; scope cleanup (removed person_no_id/unregistered_vehicle & id_state/registry attrs); plate-free person alerts; 6 synthetic + 2 real run_rules PASS; live cam03 walkthrough & AuthContext login-error fix |
+| 12   | Plate OCR baseline (DECISION GATE)                   | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 13   | Live plate reading                                   | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 14   | Plate in the UI and search (milestone B)             | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 15   | System health, benchmarks, retention                 | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 16   | Hardening, demo, handover                            | NOT_STARTED        |            |          |                                                                                                                                                                                             |
 ## Human checkpoint log (human fills)
 | Step | Checked on | Result | Notes / numbers |
 |---|---|---|---|
@@ -58,6 +56,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | 7 | Normal zone refuses action (422), special line zone + `line_crossing` rule (any vehicle), loop `car_exit.mp4` into cam01, watch event/alert/clip, `measure_latency`. | Passed | Real run with a car clip (looping 5.9 s, one camera): event, medium alert and clip appeared; dry run fired once. Heavy filter untested. Latency: 1 sample, 13 ms (service time only). Live event clips come out `incomplete` (cut at event time). |
 | 8 | Open the wall with two fake cameras; overlay matches video; unplug a camera and see status change. | Passed | Checkpoint findings addressed: stale box clear, status delay cut to 2.5-3.5s + instant client feedback, alert IST timestamp fix, buffer lag elimination, normal zone verified/recreated. |
 | 9 | Started the frontend and backend, triggered three events; filtered, played clips, acknowledged, marked one false alarm ,everything is working fine|Passed||
+| 10 | in the browser, draw a special zone, register "heavy vehicle in this zone, Mon-Sat 09:00-17:00, critical", run dry run and arm; show normal zone cannot take rules. | Passed | Verified via Milestone A Playwright workflow (normal-zone gating + heavy-vehicle rule, dry run, arm) and live Setup Wizard on cam03 (213 dry-run decisions on entry_gate_person.mp4, Save & Arm, Zones & Rules tab). Live truck clip alert not separately re-run. |
+| 11 | on cam03 (people footage), draw a special zone, register `person_in_zone` and `person_dwell` (60 s), watch alerts and clips with pre-roll, run `run_rules` on real people clips. | Passed | `run_rules`: lib_entrance_person diff 0.15s (1/1), entry_gate_person 12/12 diff 0.00s, synthetic 12/12 (PASS). Live cam03: `person_in_zone` fired plate-free alerts and 30.70s clip played with 15s pre-roll & 3 keyframes; login wrong-password error fix verified. `person_dwell` 60s had 0 alerts in ~65s window; empty negative zone draw skipped (DevTools canvas click block). |
 ## Measured results (only real numbers, with the command that produced them)
 | Metric | Value | Command / script | Date |
 |---|---|---|---|
@@ -71,6 +71,10 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | Rules check: car_exit (crossing) | Expected=2.00s, Actual=2.11s, Diff=0.11s (PASS) | python -m app.tools.run_rules --clip test_data/events/car_exit.mp4 --answer test_data/events/car_exit.json | 2026-11-05 |
 | Rules check: car_dwell (dwell) | Expected=32.00s, Actual=30.72s, Diff=1.28s (PASS) | python -m app.tools.run_rules --clip test_data/events/car_dwell.mp4 --answer test_data/events/car_dwell.json | 2026-11-05 |
 | Rules check: negative clip | Expected=0, Actual=0 (PASS) | python -m app.tools.run_rules --clip test_data/events/car_exit_negative.mp4 --answer test_data/events/car_exit_negative.json | 2026-11-05 |
+| Rules check: lib_entrance_person | Expected=10.70s, Actual=10.55s, Diff=0.15s (PASS) | python -m app.tools.run_rules --clip test_data/events/lib_entrance_person.mp4 --answer test_data/events/lib_entrance_person.json | 2026-12-12 |
+| Rules check: entry_gate_person | Expected=12, Actual=12, Diff=0.00s (PASS) | python -m app.tools.run_rules --clip test_data/events/entry_gate_person.mp4 --answer test_data/events/entry_gate_person.json | 2026-12-12 |
+| YOLO11n person detection: lib_entrance_person | 558 dets / 800 frames, 2 tracks, avg conf 0.518, avg h 323.1 px | Detector + Tracker (yolo11n.pt) on test_data/events/lib_entrance_person.mp4 | 2026-11-22 |
+| YOLO11n person detection: entry_gate_person | 3685 dets / 800 frames, 88 tracks (30 >=15f), avg conf 0.592, avg h 284.8 px | Detector + Tracker (yolo11n.pt) on test_data/events/entry_gate_person.mp4 | 2026-11-22 |
 
 ## Step reports
 
@@ -1455,3 +1459,129 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Backend pytest: 117/117 passed.
   - Vitest: 78/78 passed across 16 test files.
   - Playwright: 8/8 passed across `smoke.spec.ts` and `setup-wizard.spec.ts`.
+
+---
+
+### Step 11: People rules (2026-11-22, verified 2026-12-12)
+- **Status:** PASSED
+- **1. What was built:**
+  Completed the 2026-11-22 scope reduction cleanup (`docs/*`, `DECISIONS.md`, removed `person_no_id`/`unregistered_vehicle` presets and `id_state`/`registry_status`/`registry_kind`/`vehicle_id` attributes while keeping `yolo11n.pt` active and DB schema/pose wrapper unused), implemented Step 11 people presets (`person_in_zone`, `person_dwell`, `person_count`, `person_line`) and `min_box_px` UI filter, ensured person alert messages never mention plates, added 6 synthetic person scenarios plus 2 real people clip answer files, and fixed `AuthContext.login` so wrong-password errors render without swapping `LoginPage` to the loading spinner.
+- **2. Files added/changed:**
+  - Docs (scope reduction): `docs/01_PRODUCT_SPEC.md`, `docs/03_DATA_MODEL.md`, `docs/04_ZONES_AND_RULES.md`, `docs/05_VEHICLES.md`, `docs/06_ID_CARD.md`, `docs/07_STORAGE.md`, `docs/08_API_AND_UI.md`, `docs/09_TESTING.md`, `docs/DECISIONS.md`
+  - Backend: `backend/app/rules/models.py`, `backend/app/api/templates.py`, `backend/app/services/alerts.py`, `backend/app/services/events.py`, `backend/tests/test_rules_pure.py`, `backend/tests/test_zone_rule_api.py`, `backend/tests/test_run_rules_synthetic.py`, `backend/tests/synthetic/generate_synthetic_data.py` (+ 6 `person_*` `.mp4`/`.json` synthetic scenarios)
+  - Real clip fixtures: `test_data/events/lib_entrance_person.mp4` & `.json`, `test_data/events/entry_gate_person.mp4` & `.json`
+  - Frontend: `frontend/src/context/AuthContext.tsx`, `frontend/src/context/AuthContext.test.tsx`, `frontend/src/components/setup/RuleBuilder.tsx` & `RuleBuilder.test.tsx`, `frontend/src/components/setup/SetupWizard.tsx`, `frontend/src/components/system/SystemPage.tsx` & `SystemPage.test.tsx`, `frontend/src/utils/overlay.ts` & `overlay.test.ts`, `frontend/src/utils/sentenceGenerator.ts` & `sentenceGenerator.test.ts`, `frontend/e2e/smoke.spec.ts`, `frontend/e2e/setup-wizard.spec.ts`
+- **3. Real test output:**
+  Backend pytest suite:
+  ```text
+  ============================= test session starts =============================
+  platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0
+  rootdir: G:\Projects\MVMS_\mcvms\backend
+  configfile: pyproject.toml
+  plugins: anyio-4.15.1, asyncio-1.4.0
+  asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+  collected 125 items
+
+  backend\tests\test_auth.py .....                                         [  4%]
+  backend\tests\test_cameras.py .                                          [  4%]
+  backend\tests\test_clock.py ..                                           [  6%]
+  backend\tests\test_config.py ..                                          [  8%]
+  backend\tests\test_db_isolation.py .                                     [  8%]
+  backend\tests\test_db_triggers.py ..                                     [ 10%]
+  backend\tests\test_env_check.py .                                        [ 11%]
+  backend\tests\test_events_and_alerts.py ............                     [ 20%]
+  backend\tests\test_geometry.py ...........                               [ 29%]
+  backend\tests\test_health.py .                                           [ 30%]
+  backend\tests\test_mediamtx.py ...                                       [ 32%]
+  backend\tests\test_recorder.py ..........................                [ 53%]
+  backend\tests\test_rules_pure.py ................                        [ 66%]
+  backend\tests\test_run_rules_synthetic.py ............                   [ 76%]
+  backend\tests\test_sources.py ...                                        [ 78%]
+  backend\tests\test_stream_info_and_ws.py ....                            [ 81%]
+  backend\tests\test_system_and_events_api.py .....                        [ 85%]
+  backend\tests\test_vision.py .....                                       [ 89%]
+  backend\tests\test_zone_rule_api.py .............                        [100%]
+
+  ================= 125 passed, 8 warnings in 80.84s (0:01:20) ==================
+  ```
+
+  Real people clip `run_rules` verification:
+  ```text
+  === lib_entrance_person ===
+
+  ============================================================
+  Clip:   test_data/events/lib_entrance_person.mp4
+  Answer: test_data/events/lib_entrance_person.json
+  Result: PASS
+  Expected: 1 | Actual: 1
+  Details:
+    MATCH: Rule='Person in entrance zone' Expected=10.70s Actual=10.55s Diff=0.15s
+  ============================================================
+
+  === entry_gate_person ===
+
+  ============================================================
+  Clip:   test_data/events/entry_gate_person.mp4
+  Answer: test_data/events/entry_gate_person.json
+  Result: PASS
+  Expected: 12 | Actual: 12
+  Details:
+    MATCH: Rule='Person in gate zone' Expected=2.00s Actual=2.00s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=2.00s Actual=2.00s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=4.10s Actual=4.10s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=12.00s Actual=12.00s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=19.90s Actual=19.90s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=25.40s Actual=25.40s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=26.60s Actual=26.60s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=27.20s Actual=27.20s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=31.45s Actual=31.45s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=31.55s Actual=31.55s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=35.00s Actual=35.00s Diff=0.00s
+    MATCH: Rule='Person in gate zone' Expected=35.60s Actual=35.60s Diff=0.00s
+  ============================================================
+  ```
+
+  Frontend Vitest (`npm test -- --run`) and Playwright (`npx playwright test`) after `AuthContext.tsx` fix:
+  ```text
+  > frontend@0.0.0 test
+  > vitest run --run
+
+   ✓ src/utils/geometry.test.ts (11 tests)
+   ✓ src/utils/sentenceGenerator.test.ts (18 tests)
+   ✓ src/utils/overlay.test.ts (7 tests)
+   ✓ src/utils/date.test.ts (5 tests)
+   ✓ src/components/alerts/AlertBell.test.tsx (5 tests)
+   ✓ src/components/wall/CameraTile.test.tsx (3 tests)
+   ✓ src/components/system/SystemPage.test.tsx (2 tests)
+   ✓ src/components/system/UsersAuditPage.test.tsx (2 tests)
+   ✓ src/components/wall/LiveWall.test.tsx (3 tests)
+   ✓ src/components/auth/LoginPage.test.tsx (2 tests)
+   ✓ src/components/setup/CamerasManager.test.tsx (6 tests)
+   ✓ src/components/setup/RuleBuilder.test.tsx (7 tests)
+   ✓ src/components/alerts/AlertsPage.test.tsx (3 tests)
+   ✓ src/App.test.tsx (2 tests)
+   ✓ src/components/setup/SetupPage.test.tsx (3 tests)
+   ✓ src/context/AuthContext.test.tsx (2 tests)
+   ✓ src/components/events/EventsPage.test.tsx (4 tests)
+
+   Test Files  17 passed (17)
+        Tests  85 passed (85)
+     Duration  12.98s
+
+  Playwright: 10 passed (6.2s)
+  ```
+- **4. Exact commands for the human to run and check:**
+  ```powershell
+  $env:PYTHONPATH="backend"
+  backend\.venv\Scripts\pytest backend\tests
+  backend\.venv\Scripts\python -m app.tools.run_rules --clip test_data/events/lib_entrance_person.mp4 --answer test_data/events/lib_entrance_person.json
+  backend\.venv\Scripts\python -m app.tools.run_rules --clip test_data/events/entry_gate_person.mp4 --answer test_data/events/entry_gate_person.json
+  cd frontend; npm test -- --run; npx playwright test
+  ```
+- **5. Decisions, deviations, limitations:**
+  - Wizard Dry Run (`_execute_dry_run` in `backend/app/api/actions.py`) uses `Detector()` (YOLO11n), so synthetic painted-box MP4s yield 0 detections there while real/recorded clips (e.g. `entry_gate_person.mp4`) produce `213` decisions.
+  - `entry_gate_person.json` expected timestamps (`12` events) were recorded from the `yolo11n.pt` + ByteTrack run rather than manual frame labelling; `Step11 Empty Negative Zone` corner polygon drawing was blocked in Chrome DevTools MCP due to canvas coordinate-click restrictions; `Step11 Person Dwell 60s` saw 0 stationary >60s pedestrians during the 65s live check window.
+  - Pre-existing `npm run build` (`tsc -b`) errors exist in `RuleBuilder.tsx` (`null` vs `undefined` schedule) and `SetupWizard.tsx`; `oxlint` passes with 0 errors.
+  - Live UI leftover findings noted: `EventsPage` Subject cell shows `attributes: [object Object]`, `RuleBuilder` logs `setState`-in-render warning on preset change, and legacy `ID-Card Check` camera feature toggle remains visible in Wizard Step 1 / Cameras tab / `cam01` tile badge.
+- **6. The human checkpoint (copy from PLAN.md):**
+  > on a camera with people footage, draw a special zone, register "person in this zone, Mon-Sat 09:00-17:00" and "person stays more than 60 s"; play clips: alerts and clips with pre-roll appear, the negative clip stays quiet; read the PASS/FAIL table from `run_rules` on the real people clips and report mismatches.

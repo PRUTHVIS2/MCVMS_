@@ -287,6 +287,57 @@ export const SystemPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* About Accuracy Section (from docs/01 s6) */}
+          <div
+            data-testid="about-accuracy-section"
+            className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md"
+          >
+            <div className="flex items-center space-x-2.5 mb-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-white tracking-wide">
+                  About Accuracy &amp; Honest Limitations
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Operational boundaries per product specification (docs/01 Section 6).
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-xs">
+              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
+                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
+                  <span>1. Licence Plates</span>
+                </h4>
+                <p className="text-slate-300 leading-relaxed text-[11px]">
+                  Unreadable at night glare, extreme camera angles, dirty or damaged plates. Many two-wheelers carry no readable front plate, requiring rear-facing gate views.
+                </p>
+              </div>
+
+              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
+                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
+                  <span>2. Vehicle Colour</span>
+                </h4>
+                <p className="text-slate-300 leading-relaxed text-[11px]">
+                  Colour classification is unreliable at night and under artificial coloured illumination. Silver, grey, and white are easily confused. Colour is never used for identity resolution.
+                </p>
+              </div>
+
+              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
+                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
+                  <span>3. Heavy Vehicle Heuristic</span>
+                </h4>
+                <p className="text-slate-300 leading-relaxed text-[11px]">
+                  &quot;Heavy&quot; is a heuristic derived from the detected category (truck, bus). Small trucks and commercial tempos may be classed as trucks; auto-rickshaws require custom class mapping.
+                </p>
+              </div>
+            </div>
+          </div>
         </>
       ) : null}
     </div>

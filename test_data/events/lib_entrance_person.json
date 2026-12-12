@@ -1,0 +1,48 @@
+{
+  "clip": "lib_entrance_person.mp4",
+  "camera": "cam01",
+  "synthetic": false,
+  "source_start": "2026-10-05T10:00:00+05:30",
+  "description": "Library entrance camera: person enters doorway at 8.5s and stays until 40.0s.",
+  "zones": [
+    {
+      "name": "Library doorway",
+      "kind": "special",
+      "shape": "polygon",
+      "points": [
+        [0.0, 0.2],
+        [0.15, 0.2],
+        [0.15, 0.5],
+        [0.0, 0.5]
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "Person in entrance zone",
+      "subject": {
+        "kind": "person",
+        "where": [],
+        "min_box_px": 50
+      },
+      "trigger": {
+        "template": "presence",
+        "min_seconds": 2.0
+      },
+      "confirm": {
+        "n_of_m": [3, 5],
+        "min_confidence": 0.35
+      },
+      "response": {
+        "severity": "medium"
+      }
+    }
+  ],
+  "expected_events": [
+    {
+      "rule": "Person in entrance zone",
+      "start_s": 10.7
+    }
+  ],
+  "tolerance_s": 2.0
+}

@@ -361,12 +361,12 @@ def test_late_binding_attribute():
     """Verify rule fires when an attribute transitions from unknown to known mid-track."""
     zone = CompiledZone("z1", "Zone", "special", "polygon", [(0, 0), (100, 0), (100, 100), (0, 100)])
     rule = CompiledRule(
-        "r_unreg", "z1",
+        "r_plate", "z1",
         RegisteredActionSpec(
-            name="Unregistered vehicle",
+            name="Specific plate rule",
             subject=SubjectSpec(
                 kind="vehicle",
-                where=[ConditionSpec(attr="registry_status", op="eq", value="unregistered")]
+                where=[ConditionSpec(attr="plate", op="eq", value="KA05AB1234")]
             ),
             trigger=TriggerSpec(template="presence", min_seconds=0),
             confirm=ConfirmSpec(n_of_m=[1, 1], min_confidence=0.5)
@@ -375,16 +375,15 @@ def test_late_binding_attribute():
     engine = RuleEngine([rule], {"z1": zone})
     attr_store = AttributeStore()
 
-    # Track 1 inside zone, but registry_status is unknown
-    attr_store.set_attr(1, "vehicle", "registry_status", None, 0.0, "unknown", 1000)
+    # Track 1 inside zone, but plate is unknown
+    attr_store.set_attr(1, "vehicle", "plate", None, 0.0, "unknown", 1000)
     obj = TrackedObject(1, "car", 0.9, (10, 10, 20, 20), (15, 20), 1000)
     tf = TrackedFrame("cam1", 1000, (100, 100), [obj])
 
     d1 = engine.step(tf, attr_store.all_attrs(), 1000)
     assert len(d1) == 0  # Does not fire
 
-    # At 2000ms: plate is read, registry_status resolves to 'unregistered' (known)!
-    attr_store.set_attr(1, "vehicle", "registry_status", "unregistered", 0.95, "known", 2000)
+    # At 2000ms: plate is read, resolves to 'KA05AB1234' (known)!
     attr_store.set_attr(1, "vehicle", "plate", "KA05AB1234", 0.95, "known", 2000)
 
     obj2 = TrackedObject(1, "car", 0.9, (10, 10, 20, 20), (15, 20), 2000)

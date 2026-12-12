@@ -60,3 +60,51 @@ def test_synthetic_schedule_boundary():
     passed, report, _ = evaluate_clip(clip, answer)
     print(report)
     assert passed is True, f"Failed schedule_boundary:\n{report}"
+
+
+def test_synthetic_person_enters_zone():
+    clip = str(SYNTHETIC_DIR / "person_enters_zone.mp4")
+    answer = str(SYNTHETIC_DIR / "person_enters_zone.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_enters_zone:\n{report}"
+
+
+def test_synthetic_person_dwell():
+    clip = str(SYNTHETIC_DIR / "person_dwell.mp4")
+    answer = str(SYNTHETIC_DIR / "person_dwell.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_dwell:\n{report}"
+
+
+def test_synthetic_person_count():
+    clip = str(SYNTHETIC_DIR / "person_count.mp4")
+    answer = str(SYNTHETIC_DIR / "person_count.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_count:\n{report}"
+
+
+def test_synthetic_person_line_crossing():
+    clip = str(SYNTHETIC_DIR / "person_line_crossing.mp4")
+    answer = str(SYNTHETIC_DIR / "person_line_crossing.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_line_crossing:\n{report}"
+
+
+def test_synthetic_person_schedule_boundary():
+    clip = str(SYNTHETIC_DIR / "person_schedule_boundary.mp4")
+    answer = str(SYNTHETIC_DIR / "person_schedule_boundary.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_schedule_boundary:\n{report}"
+
+
+def test_synthetic_person_negative():
+    clip = str(SYNTHETIC_DIR / "person_negative.mp4")
+    answer = str(SYNTHETIC_DIR / "person_negative.json")
+    passed, report, _ = evaluate_clip(clip, answer)
+    print(report)
+    assert passed is True, f"Failed person_negative:\n{report}"

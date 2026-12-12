@@ -280,6 +280,44 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(page.getByText('Heavy vehicle in Loading Bay Zone')).toBeVisible();
   });
 
+  test('displays login error after wrong password without losing form state and allows retry', async ({ page }) => {
+    let attempts = 0;
+    await page.route('**/api/v1/auth/login', async (route) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Incorrect username or password' }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          access_token: 'mock_jwt_access_token_123',
+          token_type: 'bearer',
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await page.fill('input#username', 'admin');
+    await page.fill('input#password', 'wrongpass');
+    await page.click('button[type="submit"]');
+
+    const errorAlert = page.getByTestId('login-error-alert');
+    await expect(errorAlert).toBeVisible();
+    await expect(errorAlert).toContainText('Incorrect username or password');
+    await expect(page.locator('input#username')).toHaveValue('admin');
+
+    // Retry with valid password succeeds
+    await page.fill('input#password', 'adminpass');
+    await page.click('button[type="submit"]');
+    await expect(page.getByText('Live Wall')).toBeVisible();
+  });
+
   test('events review, clip player with 15s pre-roll trigger marker, and drawer interaction', async ({ page }) => {
     await page.goto('/');
     await page.fill('input#username', 'admin');
@@ -330,8 +368,12 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(page.getByText('Configuration Summary')).toBeVisible();
     await expect(page.getByText('yolo11n.pt')).toBeVisible();
 
-    // Verify "About accuracy" section is not displayed
-    await expect(page.getByTestId('about-accuracy-section')).not.toBeVisible();
+    // Verify "About accuracy" section is displayed without ID-card text
+    await expect(page.getByTestId('about-accuracy-section')).toBeVisible();
+    await expect(page.getByText(/1\. Licence Plates/i)).toBeVisible();
+    await expect(page.getByText(/2\. Vehicle Colour/i)).toBeVisible();
+    await expect(page.getByText(/3\. Heavy Vehicle Heuristic/i)).toBeVisible();
+    await expect(page.getByText(/ID-Card/i)).not.toBeVisible();
   });
 
   test('user management and audit log feed for owner', async ({ page }) => {

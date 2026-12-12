@@ -362,6 +362,57 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
     await expect(page.getByText(/successfully saved & armed \(Active\)/i)).toBeVisible();
   });
 
+  test('special zone workflow: draw special zone, create person rule, run dry run, arm rule', async ({ page }) => {
+    // 1. Login
+    await page.goto('/');
+    await page.fill('input#username', 'admin');
+    await page.fill('input#password', 'adminpass');
+    await page.click('button[type="submit"]');
+
+    // 2. Navigate to Setup & Rules
+    await page.click('button:has-text("Setup & Rules")');
+    await expect(page.getByTestId('setup-wizard')).toBeVisible();
+
+    // 3. Step 1: Camera Features
+    await page.click('button[data-testid="btn-next-step-1"]');
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+
+    // 4. Step 2: Draw Special Zone
+    await page.selectOption('select[data-testid="select-zone-kind"]', 'special');
+    await page.fill('input[data-testid="input-zone-name"]', 'Restricted Courtyard');
+    await page.click('button[data-testid="btn-save-zone"]');
+
+    // 5. Step 3: Rule Builder
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    await expect(page.getByTestId('rule-builder')).toBeVisible();
+
+    // Click Person in Zone preset
+    await page.selectOption('select[data-testid="select-preset"]', 'person_in_zone');
+
+    // Verify Live Sentence Summary
+    const sentence = page.getByTestId('live-sentence-summary');
+    await expect(sentence).toContainText('Raise a MEDIUM alert');
+    await expect(sentence).toContainText("person stays in 'Restricted Courtyard' for 10 s");
+    await expect(sentence).toContainText('Mon-Sat 09:00-17:00');
+
+    // Proceed to Step 4 (Dry Run & Arm)
+    await page.click('button[data-testid="btn-next-step-3"]');
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+
+    // 6. Step 4: Run Dry Run Simulation
+    await expect(page.getByTestId('dry-run-timeline-container')).toBeVisible();
+    await page.click('button[data-testid="btn-run-dry-run"]');
+
+    // Verify simulation results & timeline markers
+    await expect(page.getByTestId('dry-run-results')).toBeVisible();
+    await expect(page.getByText('Dry Run Simulation Report')).toBeVisible();
+
+    // 7. Save and Arm Rule
+    await page.click('button[data-testid="btn-save-and-arm"]');
+    await expect(page.getByTestId('status-message')).toBeVisible();
+    await expect(page.getByText(/successfully saved & armed \(Active\)/i)).toBeVisible();
+  });
+
   test('camera management: view cameras tab, test stream, edit camera, add camera, and delete camera', async ({ page }) => {
     // 1. Login
     await page.goto('/');

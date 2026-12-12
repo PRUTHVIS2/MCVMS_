@@ -74,20 +74,6 @@ describe('overlay coordinate and scaling maths', () => {
 
     const unknownChips = getAttributeChips(trackWithUnknownPlate);
     expect(unknownChips).toContain('plate unknown');
-
-    const trackWithNoId: Track = {
-      id: 3,
-      class: 'person',
-      conf: 0.89,
-      bbox: [10, 10, 50, 100],
-      foot_point: [30, 100],
-      attributes: {
-        id_state: { value: 'not_wearing', conf: 0.9, state: 'known' },
-      },
-    };
-
-    const noIdChips = getAttributeChips(trackWithNoId);
-    expect(noIdChips).toContain('no ID?');
   });
 
   it('draws normal zone with dotted grey stroke and proper dash pattern', () => {

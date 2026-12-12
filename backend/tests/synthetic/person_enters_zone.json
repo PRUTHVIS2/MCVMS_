@@ -1,0 +1,76 @@
+{
+  "clip": "person_enters_zone.mp4",
+  "camera": "cam01",
+  "synthetic": true,
+  "source_start": "2026-10-05T10:00:00+05:30",
+  "description": "Person enters restricted zone and stays 3s. Presence min_seconds=1.0.",
+  "zones": [
+    {
+      "name": "Restricted Area",
+      "kind": "special",
+      "shape": "polygon",
+      "points": [
+        [
+          200,
+          100
+        ],
+        [
+          500,
+          100
+        ],
+        [
+          500,
+          300
+        ],
+        [
+          200,
+          300
+        ]
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "Person in restricted zone",
+      "subject": {
+        "kind": "person",
+        "min_box_px": 50
+      },
+      "trigger": {
+        "template": "presence",
+        "min_seconds": 1.0
+      },
+      "confirm": {
+        "n_of_m": [
+          3,
+          4
+        ],
+        "min_confidence": 0.5
+      },
+      "schedule": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "09:00",
+        "to": "17:00",
+        "timezone": "Asia/Kolkata"
+      },
+      "response": {
+        "severity": "medium",
+        "cooldown_s": 30.0
+      }
+    }
+  ],
+  "expected_events": [
+    {
+      "rule": "Person in restricted zone",
+      "start_s": 2.0,
+      "end_s": 4.0
+    }
+  ],
+  "tolerance_s": 0.5
+}

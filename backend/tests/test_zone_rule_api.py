@@ -380,14 +380,14 @@ def test_action_spec_validation_rules():
     assert resp.status_code == 422
     assert "Unknown operator 'matches_regex'" in resp.text
 
-    # 4. Attribute / subject mismatch: "id_state" on vehicle -> 422
+    # 4. Attribute / subject mismatch: "plate" on person -> 422
     resp = client.post(
         f"/api/v1/zones/{poly_zone_id}/actions",
         json={
             "name": "Subject mismatch rule",
             "subject": {
-                "kind": "vehicle",
-                "where": [{"attr": "id_state", "op": "eq", "value": "wearing"}]
+                "kind": "person",
+                "where": [{"attr": "plate", "op": "eq", "value": "KA05AB1234"}]
             },
             "trigger": {"template": "presence", "min_seconds": 1.0},
             "response": {"severity": "medium"}
@@ -395,7 +395,25 @@ def test_action_spec_validation_rules():
         headers=headers
     )
     assert resp.status_code == 422
-    assert "not applicable to subject kind 'vehicle'" in resp.text
+    assert "not applicable to subject kind 'person'" in resp.text
+
+    # 4b. Removed attributes (id_state, registry_status, etc.) -> 422 Unknown attribute
+    for removed_attr in ["id_state", "registry_status", "registry_kind", "vehicle_id"]:
+        resp = client.post(
+            f"/api/v1/zones/{poly_zone_id}/actions",
+            json={
+                "name": f"Removed attr rule {removed_attr}",
+                "subject": {
+                    "kind": "vehicle",
+                    "where": [{"attr": removed_attr, "op": "eq", "value": "test"}]
+                },
+                "trigger": {"template": "presence", "min_seconds": 1.0},
+                "response": {"severity": "medium"}
+            },
+            headers=headers
+        )
+        assert resp.status_code == 422
+        assert f"Unknown attribute '{removed_attr}'" in resp.text
 
     # 5. Invalid date format: "2026/13/45" -> 422
     resp = client.post(
@@ -474,15 +492,135 @@ def test_rule_templates_and_presets():
     assert "operators" in data
     assert "presets" in data
 
-    # Check that presets include both heavy vehicle and any vehicle
+    # Check that presets include heavy_vehicle, any_vehicle, vehicle_dwell, vehicle_count, line_crossing
+    # and Step 11 person presets: person_in_zone, person_dwell, person_count, person_line
     presets = data["presets"]
     assert "heavy_vehicle" in presets
     assert "any_vehicle" in presets
+    assert "vehicle_dwell" in presets
+    assert "vehicle_count" in presets
+    assert "line_crossing" in presets
+    assert "person_in_zone" in presets
+    assert "person_dwell" in presets
+    assert "person_count" in presets
+    assert "person_line" in presets
+    assert "unregistered_vehicle" not in presets
+    assert "person_no_id" not in presets
     assert presets["any_vehicle"]["subject"]["where"] == []
+    assert presets["person_in_zone"]["subject"]["kind"] == "person"
+    assert presets["person_dwell"]["subject"]["kind"] == "person"
+    assert presets["person_count"]["subject"]["kind"] == "person"
+    assert presets["person_line"]["subject"]["kind"] == "person"
 
-    # Check catalogue has vehicle and person
+    # Check catalogue has vehicle (without registry attributes) and person (empty list)
     assert "vehicle" in data["catalogue"]
     assert "person" in data["catalogue"]
+    vehicle_attrs = [item["attr"] for item in data["catalogue"]["vehicle"]]
+    assert "registry_status" not in vehicle_attrs
+    assert "registry_kind" not in vehicle_attrs
+    assert "vehicle_id" not in vehicle_attrs
+    assert data["catalogue"]["person"] == []
+
+
+def test_person_presets_validation_and_shape_applicability():
+    """Verify Step 11 person presets validate correctly and enforce shape applicability."""
+    token = get_token()
+    headers = {"Authorization": f"Bearer {token}"}
+    cam_id = create_test_camera("Cam Person Rules")
+
+    # 1. Create a special polygon zone and a special line zone
+    resp_poly = client.post(
+        f"/api/v1/cameras/{cam_id}/zones",
+        json={
+            "name": "Restricted Courtyard",
+            "kind": "special",
+            "shape": "polygon",
+            "points": [[0.1, 0.1], [0.8, 0.1], [0.8, 0.8], [0.1, 0.8]]
+        },
+        headers=headers
+    )
+    assert resp_poly.status_code == 201
+    poly_zone_id = resp_poly.json()["id"]
+
+    resp_line = client.post(
+        f"/api/v1/cameras/{cam_id}/zones",
+        json={
+            "name": "Turnstile Perimeter",
+            "kind": "special",
+            "shape": "line",
+            "points": [[0.5, 0.1], [0.5, 0.9]],
+            "direction": "in"
+        },
+        headers=headers
+    )
+    assert resp_line.status_code == 201
+    line_zone_id = resp_line.json()["id"]
+
+    # 2. Fetch presets from templates API
+    tpl_resp = client.get("/api/v1/rule-templates", headers=headers)
+    assert tpl_resp.status_code == 200
+    presets = tpl_resp.json()["presets"]
+
+    # 3. Test person_in_zone:
+    # - Good payload on polygon zone -> 201
+    p_in_zone = dict(presets["person_in_zone"])
+    resp = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=p_in_zone, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    # - Shape applicability: rejected on line zone -> 422
+    resp_bad = client.post(f"/api/v1/zones/{line_zone_id}/actions", json=p_in_zone, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # 4. Test person_dwell:
+    # - Good payload on polygon zone -> 201
+    p_dwell = dict(presets["person_dwell"])
+    resp = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=p_dwell, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    # - Shape applicability: rejected on line zone -> 422
+    resp_bad = client.post(f"/api/v1/zones/{line_zone_id}/actions", json=p_dwell, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # - Bad payload: dwell_seconds <= 0 -> 422
+    bad_dwell = dict(p_dwell)
+    bad_dwell["trigger"] = {"template": "dwell", "dwell_seconds": -5.0}
+    resp_bad = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=bad_dwell, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # 5. Test person_count:
+    # - Good payload on polygon zone -> 201
+    p_count = dict(presets["person_count"])
+    resp = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=p_count, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    # - Shape applicability: rejected on line zone -> 422
+    resp_bad = client.post(f"/api/v1/zones/{line_zone_id}/actions", json=p_count, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # - Bad payload: count <= 0 -> 422
+    bad_count = dict(p_count)
+    bad_count["trigger"] = {"template": "count_threshold", "count": 0}
+    resp_bad = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=bad_count, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # 6. Test person_line:
+    # - Good payload on line zone -> 201
+    p_line = dict(presets["person_line"])
+    resp = client.post(f"/api/v1/zones/{line_zone_id}/actions", json=p_line, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    # - Shape applicability: rejected on polygon zone -> 422
+    resp_bad = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=p_line, headers=headers)
+    assert resp_bad.status_code == 422
+
+    # 7. Bad payload: attempting to attach vehicle attribute (e.g. heavy) to person rule -> 422
+    bad_person_attr = dict(p_in_zone)
+    bad_person_attr["subject"] = {
+        "kind": "person",
+        "where": [{"attr": "heavy", "op": "eq", "value": True}]
+    }
+    resp_bad = client.post(f"/api/v1/zones/{poly_zone_id}/actions", json=bad_person_attr, headers=headers)
+    assert resp_bad.status_code == 422
 
 
 # =========================================================================

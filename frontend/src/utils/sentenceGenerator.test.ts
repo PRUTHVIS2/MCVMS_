@@ -76,12 +76,12 @@ describe('sentenceGenerator', () => {
       );
     });
 
-    it('generates sentence for unregistered vehicle dwelling in parking zone with omitted schedule (always armed)', () => {
+    it('generates sentence for vehicle dwelling in parking zone with omitted schedule (always armed)', () => {
       const spec: RegisteredActionSpec = {
-        name: 'Unregistered vehicle dwelling',
+        name: 'Vehicle dwelling',
         subject: {
           kind: 'vehicle',
-          where: [{ attr: 'registry_status', op: 'eq', value: 'unregistered' }],
+          where: [],
         },
         trigger: {
           template: 'dwell',
@@ -94,7 +94,7 @@ describe('sentenceGenerator', () => {
 
       const sentence = generateRuleSentence(spec, 'Visitor Parking');
       expect(sentence).toBe(
-        "Raise a MEDIUM alert if an unregistered vehicle dwells in 'Visitor Parking' for longer than 60 s, at all times."
+        "Raise a MEDIUM alert if a vehicle dwells in 'Visitor Parking' for longer than 60 s, at all times."
       );
     });
 
@@ -138,12 +138,12 @@ describe('sentenceGenerator', () => {
       );
     });
 
-    it('generates sentence for person without visible ID card (always armed)', () => {
+    it('generates sentence for person in zone (always armed)', () => {
       const spec: RegisteredActionSpec = {
-        name: 'Person no ID card',
+        name: 'Person in restricted zone',
         subject: {
           kind: 'person',
-          where: [{ attr: 'id_state', op: 'eq', value: 'not_wearing' }],
+          where: [],
         },
         trigger: {
           template: 'presence',
@@ -156,7 +156,69 @@ describe('sentenceGenerator', () => {
 
       const sentence = generateRuleSentence(spec, 'Main Turnstile');
       expect(sentence).toBe(
-        "Raise a CRITICAL alert if a person without a visible ID card stays in 'Main Turnstile' for 1 s, at all times."
+        "Raise a CRITICAL alert if a person stays in 'Main Turnstile' for 1 s, at all times."
+      );
+    });
+
+    it('generates sentence for person_in_zone preset with schedule', () => {
+      const spec: RegisteredActionSpec = {
+        name: 'Restricted area entry',
+        subject: { kind: 'person', where: [], min_box_px: 50 },
+        trigger: { template: 'presence', min_seconds: 10 },
+        schedule: {
+          days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+          from: '09:00',
+          to: '17:00',
+          timezone: 'Asia/Kolkata',
+        },
+        response: { severity: 'medium' },
+      };
+
+      const sentence = generateRuleSentence(spec, 'Server Room');
+      expect(sentence).toBe(
+        "Raise a MEDIUM alert if a person stays in 'Server Room' for 10 s, Mon-Sat 09:00-17:00."
+      );
+    });
+
+    it('generates sentence for person_dwell preset', () => {
+      const spec: RegisteredActionSpec = {
+        name: 'Person stays too long',
+        subject: { kind: 'person', where: [] },
+        trigger: { template: 'dwell', dwell_seconds: 60 },
+        response: { severity: 'medium' },
+      };
+
+      const sentence = generateRuleSentence(spec, 'Corridor');
+      expect(sentence).toBe(
+        "Raise a MEDIUM alert if a person dwells in 'Corridor' for longer than 60 s, at all times."
+      );
+    });
+
+    it('generates sentence for person_count preset', () => {
+      const spec: RegisteredActionSpec = {
+        name: 'Person count threshold',
+        subject: { kind: 'person', where: [] },
+        trigger: { template: 'count_threshold', count_threshold: 5 },
+        response: { severity: 'medium' },
+      };
+
+      const sentence = generateRuleSentence(spec, 'Lobby');
+      expect(sentence).toBe(
+        "Raise a MEDIUM alert if more than 5 people are present in 'Lobby', at all times."
+      );
+    });
+
+    it('generates sentence for person_line preset', () => {
+      const spec: RegisteredActionSpec = {
+        name: 'Person crosses line',
+        subject: { kind: 'person', where: [] },
+        trigger: { template: 'line_crossing' },
+        response: { severity: 'low' },
+      };
+
+      const sentence = generateRuleSentence(spec, 'Fence Line');
+      expect(sentence).toBe(
+        "Raise a LOW alert if a person crosses line 'Fence Line', at all times."
       );
     });
 

@@ -58,25 +58,17 @@ export function generateRuleSentence(spec: Partial<RegisteredActionSpec>, zoneNa
 
   if (kind === 'vehicle') {
     const isHeavy = where.some((w) => w.attr === 'heavy' && (w.value === true || w.value === 'true'));
-    const isUnregistered = where.some((w) => w.attr === 'registry_status' && w.value === 'unregistered');
     const categoryCond = where.find((w) => w.attr === 'category');
 
     if (isHeavy) {
       subjectDesc = 'a truck or bus';
-    } else if (isUnregistered) {
-      subjectDesc = 'an unregistered vehicle';
     } else if (categoryCond) {
       subjectDesc = `a ${categoryCond.value}`;
     } else {
       subjectDesc = 'a vehicle';
     }
   } else if (kind === 'person') {
-    const isNoId = where.some((w) => w.attr === 'id_state' && w.value === 'not_wearing');
-    if (isNoId) {
-      subjectDesc = 'a person without a visible ID card';
-    } else {
-      subjectDesc = 'a person';
-    }
+    subjectDesc = 'a person';
   }
 
   // 2. Trigger action description

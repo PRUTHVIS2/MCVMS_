@@ -41,15 +41,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (username: string, password: string) => {
-    setIsLoading(true);
     try {
       const res = await api.login(username, password);
-      setToken(res.access_token);
       const me = await api.getMe();
+      setToken(res.access_token);
       setUser(me);
       wsService.connect();
-    } finally {
-      setIsLoading(false);
+    } catch (err) {
+      api.clearToken();
+      setToken(null);
+      setUser(null);
+      throw err;
     }
   };
 

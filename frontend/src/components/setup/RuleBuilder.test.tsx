@@ -135,36 +135,43 @@ describe('RuleBuilder Component', () => {
     expect(screen.getByText(/Active until \(optional\)/i)).toBeInTheDocument();
   });
 
-  it('handles presets per docs: person without visible ID has low severity with escalation', () => {
-    const handleSpecChange = vi.fn();
+  it('does not include removed presets (person_no_id, unregistered_vehicle) in dropdown', () => {
     render(
       <RuleBuilder
         zoneName="Main Turnstile"
+        zoneShape="polygon"
+        onSpecChange={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('option', { name: /Unregistered vehicle/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Person without visible ID/i })).not.toBeInTheDocument();
+  });
+
+  it('renders person presets and updates spec when selecting person_in_zone', () => {
+    const handleSpecChange = vi.fn();
+    render(
+      <RuleBuilder
+        zoneName="Restricted Lab"
         zoneShape="polygon"
         onSpecChange={handleSpecChange}
       />
     );
 
-    const presetSelect = screen.getByTestId('select-preset') as HTMLSelectElement;
+    const presetSelect = screen.getByTestId('select-preset');
+    expect(screen.getByRole('option', { name: /Person in zone/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Person stays too long/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Person count above threshold/i })).toBeInTheDocument();
 
-    // Verify unready presets are disabled with "Available after Step N"
-    const unregOption = screen.getByRole('option', {
-      name: /Unregistered vehicle in zone \(Available after Step 12-13\)/i,
-    }) as HTMLOptionElement;
-    expect(unregOption.disabled).toBe(true);
+    fireEvent.change(presetSelect, { target: { value: 'person_in_zone' } });
+    expect(handleSpecChange).toHaveBeenCalled();
 
-    const idOption = screen.getByRole('option', {
-      name: /Person without visible ID card \(Available after Step 17-18\)/i,
-    }) as HTMLOptionElement;
-    expect(idOption.disabled).toBe(true);
+    const lastCall = handleSpecChange.mock.calls[handleSpecChange.mock.calls.length - 1][0];
+    expect(lastCall.subject.kind).toBe('person');
+    expect(lastCall.trigger.template).toBe('presence');
+    expect(lastCall.trigger.min_seconds).toBe(10);
 
-    // Changing to person_no_id preset (e.g. programmatically or if enabled in future)
-    fireEvent.change(presetSelect, { target: { value: 'person_no_id' } });
-
-    const lastCallArg = handleSpecChange.mock.calls[handleSpecChange.mock.calls.length - 1][0];
-    expect(lastCallArg.response.severity).toBe('low');
-    expect(lastCallArg.response.escalation).toEqual([
-      { if_count_in_window: { n: 5, window_min: 10 }, severity: 'medium' },
-    ]);
+    const sentenceSummary = screen.getByTestId('live-sentence-summary');
+    expect(sentenceSummary.textContent).toContain("person stays in 'Restricted Lab' for 10 s");
   });
 });

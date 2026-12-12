@@ -1,4 +1,7 @@
-# 06_ID_CARD.md ("person without a visible ID card")
+> **DROPPED 2026-11-22: out of scope, see PLAN.md and docs/DECISIONS.md. Do not implement.**
+> Whole file dropped. ID-card detection is out of scope per the 2026-11-22 scope change.
+
+# 06_ID_CARD.md ("person without a visible ID card") [DROPPED]
 
 ## 1. What this feature is (and is not)
 It reports **"person without visible ID"**, with evidence, so a human can check. It cannot tell students from staff or visitors, and it cannot prove a card is absent, only that it was not visible in several good views. Therefore the pipeline has three states and only one of them can alert:

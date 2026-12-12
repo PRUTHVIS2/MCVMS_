@@ -100,7 +100,6 @@ class EventService:
 
             # Trigger alert only if not dry-run
             if not dry_run:
-                is_id = (rule_spec.subject.kind == "person") if rule_spec else False
                 ttl_min = rule_spec.response.alert_ttl_min if rule_spec else 240
                 msg = format_rule_alert_message(
                     rule_name=rule_name,
@@ -110,7 +109,7 @@ class EventService:
                     severity=severity,
                     escalated=escalated,
                     subject_info=decision.subject_snapshot,
-                    is_id_rule=is_id
+                    is_id_rule=False
                 )
                 self.alert_service.create_alert(
                     db_conn=db_conn,

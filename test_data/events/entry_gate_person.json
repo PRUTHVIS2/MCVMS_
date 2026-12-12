@@ -1,0 +1,57 @@
+{
+  "clip": "entry_gate_person.mp4",
+  "camera": "cam01",
+  "synthetic": false,
+  "source_start": "2026-10-05T10:00:00+05:30",
+  "description": "Campus entry gate camera: pedestrians moving through gate walkway during peak traffic.",
+  "zones": [
+    {
+      "name": "Gate walkway",
+      "kind": "special",
+      "shape": "polygon",
+      "points": [
+        [0.0, 0.25],
+        [0.3, 0.25],
+        [0.3, 0.75],
+        [0.0, 0.75]
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "Person in gate zone",
+      "subject": {
+        "kind": "person",
+        "where": [],
+        "min_box_px": 50
+      },
+      "trigger": {
+        "template": "presence",
+        "min_seconds": 2.0
+      },
+      "confirm": {
+        "n_of_m": [3, 5],
+        "min_confidence": 0.5
+      },
+      "response": {
+        "severity": "medium",
+        "cooldown_s": 30.0
+      }
+    }
+  ],
+  "expected_events": [
+    {"rule": "Person in gate zone", "start_s": 2.0},
+    {"rule": "Person in gate zone", "start_s": 2.0},
+    {"rule": "Person in gate zone", "start_s": 4.1},
+    {"rule": "Person in gate zone", "start_s": 12.0},
+    {"rule": "Person in gate zone", "start_s": 19.9},
+    {"rule": "Person in gate zone", "start_s": 25.4},
+    {"rule": "Person in gate zone", "start_s": 26.6},
+    {"rule": "Person in gate zone", "start_s": 27.2},
+    {"rule": "Person in gate zone", "start_s": 31.45},
+    {"rule": "Person in gate zone", "start_s": 31.55},
+    {"rule": "Person in gate zone", "start_s": 35.0},
+    {"rule": "Person in gate zone", "start_s": 35.6}
+  ],
+  "tolerance_s": 1.0
+}

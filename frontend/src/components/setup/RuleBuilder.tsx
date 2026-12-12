@@ -163,38 +163,6 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
           escalation: [],
         },
       }));
-    } else if (presetKey === 'unregistered_vehicle') {
-      const sched = {
-        days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
-        from: '00:00',
-        to: '23:59',
-        timezone: 'Asia/Kolkata',
-      };
-      setAlwaysArmed(false);
-      setLastSchedule(sched);
-      updateSpec(() => ({
-        name: 'Unregistered vehicle in zone',
-        subject: {
-          kind: 'vehicle',
-          where: [{ attr: 'registry_status', op: 'eq', value: 'unregistered' }],
-          min_box_px: 80,
-        },
-        trigger: {
-          template: 'dwell',
-          dwell_seconds: 60,
-        },
-        confirm: { n_of_m: [3, 4], min_confidence: 0.6 },
-        schedule: sched,
-        response: {
-          severity: 'medium',
-          pre_roll_s: 15,
-          hold_s: 20,
-          max_clip_min: 15,
-          cooldown_s: 300,
-          alert_ttl_min: 240,
-          escalation: [],
-        },
-      }));
     } else if (presetKey === 'vehicle_dwell') {
       setAlwaysArmed(true);
       updateSpec(() => ({
@@ -249,28 +217,85 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
           escalation: [],
         },
       }));
-    } else if (presetKey === 'person_no_id') {
+    } else if (presetKey === 'person_in_zone') {
+      const sched = {
+        days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+        from: '09:00',
+        to: '17:00',
+        timezone: 'Asia/Kolkata',
+      };
+      setAlwaysArmed(false);
+      setLastSchedule(sched);
+      updateSpec(() => ({
+        name: 'Person in restricted zone',
+        subject: { kind: 'person', where: [], min_box_px: 50 },
+        trigger: { template: 'presence', min_seconds: 10 },
+        confirm: { n_of_m: [3, 5], min_confidence: 0.5 },
+        schedule: sched,
+        valid: { from_date: '2026-10-01', until_date: null },
+        exemptions: { calendar_ids: [], note: '' },
+        response: {
+          severity: 'medium',
+          pre_roll_s: 10,
+          hold_s: 15,
+          max_clip_min: 15,
+          cooldown_s: 60,
+          alert_ttl_min: 60,
+          escalation: [],
+        },
+      }));
+    } else if (presetKey === 'person_dwell') {
       setAlwaysArmed(true);
       updateSpec(() => ({
-        name: 'Person without visible ID card',
-        subject: {
-          kind: 'person',
-          where: [{ attr: 'id_state', op: 'eq', value: 'not_wearing' }],
-          min_box_px: 150,
+        name: 'Person stays too long',
+        subject: { kind: 'person', where: [], min_box_px: 50 },
+        trigger: { template: 'dwell', dwell_seconds: 60, reset_after_s: 2 },
+        confirm: { n_of_m: [4, 5], min_confidence: 0.5 },
+        schedule: null,
+        response: {
+          severity: 'medium',
+          pre_roll_s: 10,
+          hold_s: 15,
+          max_clip_min: 15,
+          cooldown_s: 120,
+          alert_ttl_min: 120,
+          escalation: [],
         },
-        trigger: { template: 'presence', min_seconds: 1 },
-        confirm: { n_of_m: [4, 5], min_confidence: 0.6 },
+      }));
+    } else if (presetKey === 'person_count') {
+      setAlwaysArmed(true);
+      updateSpec(() => ({
+        name: 'Person count above threshold',
+        subject: { kind: 'person', where: [], min_box_px: 50 },
+        trigger: { template: 'count_threshold', count_threshold: 5, min_seconds: 3 },
+        confirm: { n_of_m: [3, 5], min_confidence: 0.5 },
+        schedule: null,
+        response: {
+          severity: 'medium',
+          pre_roll_s: 10,
+          hold_s: 15,
+          max_clip_min: 15,
+          cooldown_s: 300,
+          alert_ttl_min: 120,
+          escalation: [],
+        },
+      }));
+    } else if (presetKey === 'person_line') {
+      setAlwaysArmed(true);
+      updateSpec(() => ({
+        name: 'Person crosses line',
+        subject: { kind: 'person', where: [], min_box_px: 50 },
+        trigger: { template: 'line_crossing' },
+        confirm: { n_of_m: [2, 3], min_confidence: 0.5 },
         schedule: null,
         response: {
           severity: 'low',
-          pre_roll_s: 15,
-          hold_s: 20,
+          pre_roll_s: 10,
+          hold_s: 15,
           max_clip_min: 15,
-          cooldown_s: 60,
-          alert_ttl_min: 120,
-          escalation: [
-            { if_count_in_window: { n: 5, window_min: 10 }, severity: 'medium' },
-          ],
+          cooldown_s: 30,
+          alert_ttl_min: 60,
+          escalation: [],
         },
       }));
     }
@@ -377,22 +402,34 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
             className="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
           >
             <option value="">Custom rule</option>
-            <option value="heavy_vehicle">Heavy vehicle in zone</option>
-            <option value="vehicle_dwell" disabled={zoneShape === 'line'}>
-              Vehicle stays too long
-            </option>
-            <option value="vehicle_count" disabled={zoneShape === 'line'}>
-              Vehicle count above threshold
-            </option>
-            <option value="line_crossing" disabled={zoneShape === 'polygon'}>
-              Vehicle crosses line
-            </option>
-            <option value="unregistered_vehicle" disabled>
-              Unregistered vehicle in zone (Available after Step 12-13)
-            </option>
-            <option value="person_no_id" disabled>
-              Person without visible ID card (Available after Step 17-18)
-            </option>
+            <optgroup label="Vehicle Presets">
+              <option value="heavy_vehicle" disabled={zoneShape === 'line'}>
+                Heavy vehicle in zone
+              </option>
+              <option value="vehicle_dwell" disabled={zoneShape === 'line'}>
+                Vehicle stays too long
+              </option>
+              <option value="vehicle_count" disabled={zoneShape === 'line'}>
+                Vehicle count above threshold
+              </option>
+              <option value="line_crossing" disabled={zoneShape === 'polygon'}>
+                Vehicle crosses line
+              </option>
+            </optgroup>
+            <optgroup label="Person Presets">
+              <option value="person_in_zone" disabled={zoneShape === 'line'}>
+                Person in zone (Restricted entry)
+              </option>
+              <option value="person_dwell" disabled={zoneShape === 'line'}>
+                Person stays too long
+              </option>
+              <option value="person_count" disabled={zoneShape === 'line'}>
+                Person count above threshold
+              </option>
+              <option value="person_line" disabled={zoneShape === 'polygon'}>
+                Person crosses line
+              </option>
+            </optgroup>
           </select>
         </div>
       </div>
@@ -593,6 +630,54 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
               />
               <span>Heavy vehicles only (truck, bus)</span>
             </label>
+          </div>
+        )}
+
+        {/* Filter condition for person (optional min_box_px to ignore tiny far-away detections) */}
+        {spec.subject.kind === 'person' && (
+          <div className="pt-2 border-t border-slate-800 flex items-center gap-2 text-xs text-slate-300">
+            <span className="text-slate-400">Filter:</span>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={spec.subject.min_box_px != null && spec.subject.min_box_px > 0}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  updateSpec((p) => ({
+                    ...p,
+                    subject: {
+                      ...p.subject,
+                      min_box_px: enabled ? 50 : undefined,
+                    },
+                  }));
+                }}
+                className="rounded text-amber-500 focus:ring-amber-500 bg-slate-950 border-slate-700"
+              />
+              <span>Ignore far-away detections (min height</span>
+            </label>
+            {spec.subject.min_box_px != null && spec.subject.min_box_px > 0 && (
+              <>
+                <input
+                  aria-label="Min box height in pixels"
+                  type="number"
+                  min={10}
+                  max={500}
+                  value={spec.subject.min_box_px}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    updateSpec((p) => ({
+                      ...p,
+                      subject: { ...p.subject, min_box_px: val },
+                    }));
+                  }}
+                  className="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs text-slate-200 text-center"
+                />
+                <span className="text-slate-400">px)</span>
+              </>
+            )}
+            {(spec.subject.min_box_px == null || spec.subject.min_box_px === 0) && (
+              <span className="text-slate-400">)</span>
+            )}
           </div>
         )}
 

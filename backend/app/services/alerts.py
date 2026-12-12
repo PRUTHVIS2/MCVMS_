@@ -49,16 +49,19 @@ def format_rule_alert_message(
     """Generate concise one-line alert message per docs/08 section 5."""
     time_str = format_local_time(ts_ms, timezone_str)
 
-    if is_id_rule:
-        msg = f"Person without visible ID · {camera_name} · {zone_name} · {time_str}"
-        return f"{msg} (escalated)" if escalated else msg
-
-    # Check vehicle attributes if present
-    vehicle_details = []
+    # Check subject kind
+    kind = ""
     if subject_info:
+        kind = subject_info.get("kind") or ""
+        if not kind and subject_info.get("cls"):
+            kind = "person" if subject_info.get("cls") == "person" else "vehicle"
+
+    # Only include vehicle details if subject is a vehicle (person alerts must not mention plates)
+    vehicle_details = []
+    if subject_info and kind != "person":
         attrs = subject_info.get("attributes", {})
         cat = attrs.get("category", {}).get("value") or subject_info.get("cls")
-        if cat:
+        if cat and cat != "person":
             vehicle_details.append(str(cat))
         col = attrs.get("colour", {}).get("value") or subject_info.get("colour")
         if col:

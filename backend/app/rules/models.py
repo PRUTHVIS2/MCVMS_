@@ -12,12 +12,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.geometry import validate_polygon
 
-# Valid attributes catalogue per docs/04 s2
+# Valid attributes catalogue per docs/04 s2 (2026-11-22 scope change)
 VEHICLE_ATTRIBUTES = {
-    "category", "heavy", "colour", "body_type",
-    "plate", "registry_status", "registry_kind", "vehicle_id"
+    "category", "heavy", "colour", "body_type", "plate"
 }
-PERSON_ATTRIBUTES = {"id_state"}
+PERSON_ATTRIBUTES: set[str] = set()
 ALL_ATTRIBUTES = VEHICLE_ATTRIBUTES | PERSON_ATTRIBUTES
 
 VALID_OPS = {"eq", "ne", "in", "not_in", "startswith"}
@@ -79,6 +78,14 @@ class TriggerSpec(BaseModel):
     dwell_seconds: float | None = None
     reset_after_s: float = 2.0
     count: int | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_count(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "count" not in data and "count_threshold" in data:
+                data["count"] = data["count_threshold"]
+        return data
 
     @model_validator(mode="after")
     def validate_template_params(self) -> "TriggerSpec":

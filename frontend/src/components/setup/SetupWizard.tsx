@@ -360,16 +360,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
                 <span>Camera Placement &amp; Accuracy Constraints</span>
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Plates and ID cards depend on camera position and resolution more than on code. Ensure the camera satisfies:
+                Plates depend on camera position and resolution more than on code. Ensure the camera satisfies:
               </p>
               <ul className="text-xs text-slate-400 space-y-2 list-disc list-inside">
                 <li>
                   <strong className="text-slate-200">Vehicle &amp; Plate Angle:</strong> Max 20-30° horizontal angle.
                   Plates must be at least 120-150px wide for reliable OCR.
-                </li>
-                <li>
-                  <strong className="text-slate-200">ID-Card Check Placement:</strong> Mount camera at chest height
-                  (1.4-1.8m) at turnstiles/entrances with subjects walking forward.
                 </li>
                 <li>
                   <strong className="text-slate-200">Unknown is a Valid State:</strong> When attributes are unclear or

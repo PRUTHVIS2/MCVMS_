@@ -156,9 +156,7 @@ export function getAttributeChips(track: Track): string[] {
 
   if (track.attributes) {
     for (const [key, attr] of Object.entries(track.attributes)) {
-      if (key === 'id_state' && attr.value === 'not_wearing') {
-        chips.push('no ID?');
-      } else if (attr.state === 'known') {
+      if (attr.state === 'known') {
         chips.push(`${attr.value}`);
       } else if (key === 'plate') {
         chips.push('plate unknown');
@@ -212,7 +210,7 @@ export function drawTrack(
 
     for (const chip of chips) {
       const chipWidth = ctx.measureText(chip).width;
-      const isAlertChip = chip === 'no ID?' || chip.includes('critical');
+      const isAlertChip = chip.includes('critical');
       const chipBg = isAlertChip ? 'rgba(239, 68, 68, 0.9)' : 'rgba(31, 41, 55, 0.85)';
       const chipText = '#ffffff';
 

@@ -67,11 +67,15 @@ describe('SystemPage Component', () => {
     });
   });
 
-  it('does not render "About accuracy" limitations section', async () => {
+  it('renders "About accuracy" limitations section without ID-card text', async () => {
     render(<SystemPage />);
 
     await waitFor(() => {
-      expect(screen.queryByTestId('about-accuracy-section')).not.toBeInTheDocument();
+      expect(screen.getByTestId('about-accuracy-section')).toBeInTheDocument();
+      expect(screen.getByText(/1\. Licence Plates/i)).toBeInTheDocument();
+      expect(screen.getByText(/2\. Vehicle Colour/i)).toBeInTheDocument();
+      expect(screen.getByText(/3\. Heavy Vehicle Heuristic/i)).toBeInTheDocument();
+      expect(screen.queryByText(/ID-Card/i)).not.toBeInTheDocument();
     });
   });
 });

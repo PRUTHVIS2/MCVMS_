@@ -1,3 +1,7 @@
+> **DROPPED 2026-11-22: out of scope, see PLAN.md and docs/DECISIONS.md. Do not implement.**
+> The vehicle registry, vehicle identity, sightings, review queue, appearance embeddings, and ID-card checks are DROPPED.
+> The tables `registry_entries`, `vehicles`, `sightings`, `sightings_fts`, `plate_reads`, `vehicle_embeddings`, `review_items`, `training_samples`, and `id_checks` stay in the schema unused. Do not change old migrations.
+
 # 03_DATA_MODEL.md
 
 SQLite, WAL mode, `PRAGMA foreign_keys=ON`, `busy_timeout=5000`. Times are integer UTC epoch milliseconds. IDs are TEXT ULIDs unless stated. Migrations are numbered SQL files applied in order with a `schema_version` table. **Enforce invariants in the database where possible** (CHECK constraints and triggers), not only in code.
@@ -13,7 +17,7 @@ CREATE TABLE user_cameras(user_id TEXT NOT NULL REFERENCES users(id), camera_id 
 CREATE TABLE cameras(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, rtsp_url_enc TEXT NOT NULL,   -- Fernet encrypted, never returned by the API
   enabled INTEGER NOT NULL DEFAULT 1,
-  features_json TEXT NOT NULL DEFAULT '{"vehicles":true,"id_check":false}',
+  features_json TEXT NOT NULL DEFAULT '{"vehicles":true,"id_check":false}', -- id_check dropped/unused
   width INTEGER, height INTEGER, fps REAL, status TEXT NOT NULL DEFAULT 'unknown', created_at INTEGER NOT NULL);
 
 CREATE TABLE zones(
@@ -56,14 +60,14 @@ CREATE TABLE events(                -- a registered action fired
   started_at INTEGER NOT NULL, ended_at INTEGER, track_id INTEGER,
   subject_json TEXT NOT NULL,       -- attribute snapshot at trigger: {"category":"truck","heavy":true,"plate":"KA05AB1234",...}
   confidence REAL, evidence_json TEXT,     -- n_of_m, frames, box, snapshot path
-  vehicle_id INTEGER REFERENCES vehicles(id), sighting_id TEXT REFERENCES sightings(id),
-  id_check_id TEXT REFERENCES id_checks(id),
+  vehicle_id INTEGER REFERENCES vehicles(id), sighting_id TEXT REFERENCES sightings(id), -- unused (schema preserved)
+  id_check_id TEXT REFERENCES id_checks(id), -- unused (schema preserved)
   clip_id TEXT REFERENCES clips(id), escalated_from TEXT, dry_run INTEGER NOT NULL DEFAULT 0,
   ack_by TEXT, ack_at INTEGER, note TEXT);
 CREATE INDEX ix_events_time ON events(started_at); CREATE INDEX ix_events_action ON events(action_id, started_at);
 
 CREATE TABLE clips(
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('event','sighting')), camera_id TEXT NOT NULL,
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('event','sighting')), camera_id TEXT NOT NULL, -- sighting clips dropped
   path TEXT, sidecar_path TEXT, start_ts INTEGER, end_ts INTEGER, duration_s REAL, size_bytes INTEGER, sha256 TEXT,
   status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','ready','needs_repair','incomplete','failed','expired')),
   protected INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0,
@@ -75,16 +79,16 @@ CREATE TABLE alerts(
   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','acknowledged','dismissed','expired')),
   created_at INTEGER NOT NULL, expires_at INTEGER, ack_by TEXT, ack_at INTEGER, dismiss_reason TEXT, count INTEGER NOT NULL DEFAULT 1);
 
--- Vehicles (persistent identity) ---------------------------------------
-CREATE TABLE registry_entries(     -- imported/managed list of known vehicles
+-- UNUSED TABLES (DROPPED 2026-11-22: schema preserved, do not modify old migrations) ----
+CREATE TABLE registry_entries(     -- [DROPPED 2026-11-22: unused]
   id TEXT PRIMARY KEY, plate TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('staff','student','visitor','service','other')),
-  category TEXT, colour TEXT, owner_label TEXT,       -- owner_label hidden from incharge
+  category TEXT, colour TEXT, owner_label TEXT,
   valid_from TEXT, valid_until TEXT, active INTEGER NOT NULL DEFAULT 1, note TEXT, created_at INTEGER NOT NULL);
 CREATE UNIQUE INDEX ux_registry_plate ON registry_entries(plate) WHERE active=1;
 
-CREATE TABLE vehicles(
-  id INTEGER PRIMARY KEY AUTOINCREMENT,             -- shown as V-000123
-  plate TEXT UNIQUE,                                -- normalised; NULL for tentative appearance-only identities (not created by default)
+CREATE TABLE vehicles(              -- [DROPPED 2026-11-22: unused]
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  plate TEXT UNIQUE,
   plate_source TEXT CHECK(plate_source IN ('auto','admin','registry')),
   category TEXT, colour TEXT, body_type TEXT,
   registry_id TEXT REFERENCES registry_entries(id),
@@ -92,7 +96,7 @@ CREATE TABLE vehicles(
   first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, sightings_count INTEGER NOT NULL DEFAULT 0,
   merged_into INTEGER REFERENCES vehicles(id));
 
-CREATE TABLE sightings(
+CREATE TABLE sightings(             -- [DROPPED 2026-11-22: unused]
   id TEXT PRIMARY KEY, camera_id TEXT NOT NULL REFERENCES cameras(id), track_id INTEGER NOT NULL,
   source TEXT NOT NULL CHECK(source IN ('live','batch')),
   first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL,
@@ -101,41 +105,40 @@ CREATE TABLE sightings(
   status TEXT NOT NULL CHECK(status IN ('pending','resolved','verify','unregistered','needs_review','confirmed','dismissed')),
   match_type TEXT, review_reason TEXT,
   vehicle_id INTEGER REFERENCES vehicles(id), link_type TEXT CHECK(link_type IN ('plate','admin','appearance','none')),
-  candidates_json TEXT,                              -- top-3 registry/vehicle candidates or appearance candidates
-  zones_json TEXT NOT NULL DEFAULT '[]',             -- [{zone_id,enter_ts,exit_ts}] normal AND special zones
+  candidates_json TEXT,
+  zones_json TEXT NOT NULL DEFAULT '[]',
   best_crop_path TEXT, plate_crop_path TEXT, clip_id TEXT REFERENCES clips(id),
   flags_json TEXT NOT NULL DEFAULT '{}', stamps_json TEXT, created_at INTEGER NOT NULL);
 CREATE INDEX ix_sightings_vehicle ON sightings(vehicle_id, first_ts);
 CREATE INDEX ix_sightings_time ON sightings(first_ts);
 CREATE INDEX ix_sightings_status ON sightings(status);
-CREATE VIRTUAL TABLE sightings_fts USING fts5(sighting_id UNINDEXED, plate, tokenize='trigram');  -- partial plate search; verify FTS5 trigram support at step 0
+CREATE VIRTUAL TABLE sightings_fts USING fts5(sighting_id UNINDEXED, plate, tokenize='trigram');  -- [DROPPED 2026-11-22: unused; events table will use FTS in Step 13]
 
-CREATE TABLE plate_reads(
+CREATE TABLE plate_reads(           -- [DROPPED 2026-11-22: unused]
   id INTEGER PRIMARY KEY AUTOINCREMENT, sighting_id TEXT NOT NULL REFERENCES sightings(id) ON DELETE CASCADE,
   ts INTEGER NOT NULL, text TEXT, conf REAL, char_confs_json TEXT, engine TEXT, preprocess TEXT,
   plate_w_px INTEGER, sharpness REAL, crop_path TEXT);
 
-CREATE TABLE vehicle_embeddings(
+CREATE TABLE vehicle_embeddings(    -- [DROPPED 2026-11-22: unused]
   id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER REFERENCES vehicles(id), sighting_id TEXT REFERENCES sightings(id) ON DELETE CASCADE,
-  camera_id TEXT, ts INTEGER, model TEXT, dim INTEGER, vec BLOB NOT NULL);   -- float32, L2-normalised
+  camera_id TEXT, ts INTEGER, model TEXT, dim INTEGER, vec BLOB NOT NULL);
 
-CREATE TABLE review_items(
+CREATE TABLE review_items(          -- [DROPPED 2026-11-22: unused]
   id TEXT PRIMARY KEY, sighting_id TEXT UNIQUE NOT NULL REFERENCES sightings(id),
   reason TEXT NOT NULL CHECK(reason IN ('no_plate','low_confidence','ambiguous','invalid_format','appearance_candidate','spot_check')),
   priority INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','resolved','dismissed')),
   due_at INTEGER, created_at INTEGER NOT NULL, resolved_at INTEGER, resolved_by TEXT, resolution TEXT);
 
-CREATE TABLE training_samples(     -- plate crops with confirmed text (docs/05 section 9)
+CREATE TABLE training_samples(      -- [DROPPED 2026-11-22: unused]
   id INTEGER PRIMARY KEY AUTOINCREMENT, sighting_id TEXT, crop_path TEXT NOT NULL, label TEXT NOT NULL,
   split TEXT NOT NULL CHECK(split IN ('train','val','test')), created_at INTEGER NOT NULL);
 
--- ID-card checks --------------------------------------------------------
-CREATE TABLE id_checks(            -- one row per person track that was evaluated
+CREATE TABLE id_checks(             -- [DROPPED 2026-11-22: unused]
   id TEXT PRIMARY KEY, camera_id TEXT NOT NULL REFERENCES cameras(id), track_id INTEGER NOT NULL,
   first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL,
   state TEXT NOT NULL CHECK(state IN ('wearing','not_wearing','unknown')),
   good_frames INTEGER NOT NULL, p_wear_max REAL, p_no_id_mean REAL, reason TEXT,
-  evidence_dir TEXT,               -- up to N torso crops + 1 snapshot; short retention
+  evidence_dir TEXT,
   feedback TEXT CHECK(feedback IN ('confirmed','false_alarm')), feedback_by TEXT, feedback_at INTEGER, created_at INTEGER NOT NULL);
 
 CREATE TABLE audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, user_id TEXT, action TEXT NOT NULL, target TEXT, detail_json TEXT);
@@ -144,9 +147,7 @@ CREATE TABLE schema_version(version INTEGER PRIMARY KEY, applied_at INTEGER NOT 
 ```
 
 ## Notes
-- `events.subject_json` stores the attribute snapshot so history stays meaningful even if the vehicle is later merged or its plate corrected.
-- `sightings.status`: `pending` (track still running) -> `resolved` | `verify` | `unregistered` | `needs_review` (from the finalizer) -> `confirmed`/`dismissed` (admin). Meaning of each in `docs/05_VEHICLES.md` section 4.
-- Merging vehicles sets `merged_into`; queries follow the pointer. Splitting moves selected sightings to a new vehicle. Both are audited and reversible for 30 days (`audit_log` holds the inverse).
-- Owner names (`registry_entries.owner_label`) are stripped from every response model for the `incharge` role. A test checks every response model.
-- Retention deletes clips and evidence, not `vehicles` / `sightings` metadata (kept `metadata_days`, `docs/07_STORAGE.md`).
-- Each clip has a sidecar JSON next to it (`meta.json`) with enough to rebuild the row.
+- `events.subject_json` stores the attribute snapshot at trigger.
+- Tables `registry_entries`, `vehicles`, `sightings`, `sightings_fts`, `plate_reads`, `vehicle_embeddings`, `review_items`, `training_samples`, and `id_checks` remain in SQLite migrations but are unused per 2026-11-22 scope change.
+- In Step 13, events will support a `plate_key` with FTS5 trigram indexing for partial search.
+- Each event clip has a sidecar JSON next to it (`meta.json`) with enough to rebuild the row.
