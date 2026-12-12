@@ -168,7 +168,7 @@ PRESETS = {
         "response": {
             "severity": "medium",
             "pre_roll_s": 10.0,
-            "hold_s": 15.0,
+            "hold_s": 10.0,
             "cooldown_s": 60.0,
             "alert_ttl_min": 60.0,
             "escalation": []
@@ -191,6 +191,8 @@ PRESETS = {
         },
         "response": {
             "severity": "medium",
+            "pre_roll_s": 10.0,
+            "hold_s": 10.0,
             "cooldown_s": 300.0,
             "alert_ttl_min": 120.0,
             "escalation": []
@@ -213,6 +215,8 @@ PRESETS = {
         },
         "response": {
             "severity": "medium",
+            "pre_roll_s": 10.0,
+            "hold_s": 10.0,
             "cooldown_s": 300.0,
             "alert_ttl_min": 120.0,
             "escalation": []
@@ -233,6 +237,8 @@ PRESETS = {
         },
         "response": {
             "severity": "low",
+            "pre_roll_s": 0.0,
+            "hold_s": 0.0,
             "cooldown_s": 30.0,
             "alert_ttl_min": 60.0,
             "escalation": []
@@ -266,7 +272,7 @@ PRESETS = {
         "response": {
             "severity": "medium",
             "pre_roll_s": 10.0,
-            "hold_s": 15.0,
+            "hold_s": 10.0,
             "max_clip_min": 15.0,
             "cooldown_s": 60.0,
             "alert_ttl_min": 60.0,
@@ -292,7 +298,7 @@ PRESETS = {
         "response": {
             "severity": "medium",
             "pre_roll_s": 10.0,
-            "hold_s": 15.0,
+            "hold_s": 10.0,
             "max_clip_min": 15.0,
             "cooldown_s": 120.0,
             "alert_ttl_min": 120.0,
@@ -318,7 +324,7 @@ PRESETS = {
         "response": {
             "severity": "medium",
             "pre_roll_s": 10.0,
-            "hold_s": 15.0,
+            "hold_s": 10.0,
             "max_clip_min": 15.0,
             "cooldown_s": 300.0,
             "alert_ttl_min": 120.0,
@@ -341,8 +347,8 @@ PRESETS = {
         },
         "response": {
             "severity": "low",
-            "pre_roll_s": 10.0,
-            "hold_s": 15.0,
+            "pre_roll_s": 0.0,
+            "hold_s": 0.0,
             "max_clip_min": 15.0,
             "cooldown_s": 30.0,
             "alert_ttl_min": 60.0,

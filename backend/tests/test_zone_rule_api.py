@@ -521,6 +521,54 @@ def test_rule_templates_and_presets():
     assert "vehicle_id" not in vehicle_attrs
     assert data["catalogue"]["person"] == []
 
+    # Verify merged severity-based clip defaults in presets
+    assert presets["heavy_vehicle"]["response"]["pre_roll_s"] == 15.0
+    assert presets["heavy_vehicle"]["response"]["hold_s"] == 20.0
+    for med_key in ("any_vehicle", "vehicle_dwell", "vehicle_count", "person_in_zone", "person_dwell", "person_count"):
+        assert presets[med_key]["response"]["severity"] == "medium"
+        assert presets[med_key]["response"]["pre_roll_s"] == 10.0
+        assert presets[med_key]["response"]["hold_s"] == 10.0
+    for low_key in ("line_crossing", "person_line"):
+        assert presets[low_key]["response"]["severity"] == "low"
+        assert presets[low_key]["response"]["pre_roll_s"] == 0.0
+        assert presets[low_key]["response"]["hold_s"] == 0.0
+
+
+def test_response_severity_clip_defaults_api():
+    """Omitting pre_roll_s/hold_s applies severity defaults (low=0+0, medium=10+10, critical=15+20)."""
+    token = get_token()
+    headers = {"Authorization": f"Bearer {token}"}
+    cam_id = create_test_camera("Cam Clip Defaults")
+
+    zone_resp = client.post(
+        f"/api/v1/cameras/{cam_id}/zones",
+        json={
+            "name": "Walkway",
+            "kind": "special",
+            "shape": "polygon",
+            "points": [[0.1, 0.1], [0.8, 0.1], [0.8, 0.8], [0.1, 0.8]]
+        },
+        headers=headers
+    )
+    assert zone_resp.status_code == 201
+    zone_id = zone_resp.json()["id"]
+
+    for sev, exp_pre, exp_hold in [("low", 0.0, 0.0), ("medium", 10.0, 10.0), ("critical", 15.0, 20.0)]:
+        r = client.post(
+            f"/api/v1/zones/{zone_id}/actions",
+            json={
+                "name": f"Person {sev}",
+                "subject": {"kind": "person", "where": []},
+                "trigger": {"template": "presence", "min_seconds": 1.0},
+                "response": {"severity": sev}
+            },
+            headers=headers
+        )
+        assert r.status_code == 201, r.text
+        resp_cfg = r.json()["spec"]["response"]
+        assert resp_cfg["pre_roll_s"] == exp_pre
+        assert resp_cfg["hold_s"] == exp_hold
+
 
 def test_person_presets_validation_and_shape_applicability():
     """Verify Step 11 person presets validate correctly and enforce shape applicability."""

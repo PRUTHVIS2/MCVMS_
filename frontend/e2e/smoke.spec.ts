@@ -349,6 +349,66 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(drawer.getByRole('button', { name: 'Mark False Alarm' })).toBeVisible();
   });
 
+  test('events class filter and medium severity 10s pre-roll trigger marker', async ({ page }) => {
+    await page.route('**/api/v1/events*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 'evt_01',
+            camera_id: 'cam_01',
+            camera_name: 'North Gate Cam',
+            zone_id: 'zone_spec_01',
+            zone_name: 'Loading Bay Zone',
+            severity: 'critical',
+            kind: 'presence',
+            status: 'open',
+            started_at: 1793673891000,
+            ended_at: 1793673926000,
+            subject: { category: 'truck', colour: 'white', plate: 'KA05AB1234' },
+            confidence: 0.94,
+            clip_id: 'clip_01',
+          },
+          {
+            id: 'evt_02',
+            camera_id: 'cam_03',
+            camera_name: 'Entry Gate Cam',
+            zone_id: 'zone_spec_02',
+            zone_name: 'Walkway',
+            severity: 'medium',
+            kind: 'presence',
+            status: 'open',
+            started_at: 1793674891000,
+            ended_at: 1793674901000,
+            subject: { cls: 'person', kind: 'person' },
+            confidence: 0.88,
+            clip_id: 'clip_02',
+          },
+        ]),
+      });
+    });
+
+    await page.goto('/');
+    await page.fill('input#username', 'admin');
+    await page.fill('input#password', 'adminpass');
+    await page.click('button[type="submit"]');
+
+    await page.click('button:has-text("Events")');
+    await expect(page.getByTestId('event-row-evt_01')).toBeVisible();
+    await expect(page.getByTestId('event-row-evt_02')).toBeVisible();
+
+    // Filter by person class
+    await page.selectOption('select[data-testid="filter-class"]', 'person');
+    await expect(page.getByTestId('event-row-evt_01')).not.toBeVisible();
+    await expect(page.getByTestId('event-row-evt_02')).toBeVisible();
+
+    // Open medium-severity person event -> Trigger Point: 10s (10s pre-roll + 10s hold)
+    await page.getByTestId('event-row-evt_02').click();
+    await expect(page.getByTestId('event-detail-drawer')).toBeVisible();
+    await expect(page.getByText(/Trigger Point: 10s \(10s pre-roll \+ 10s hold\)/i)).toBeVisible();
+  });
+
   test('system health diagnostics, active model and accuracy constraints', async ({ page }) => {
     await page.goto('/');
     await page.fill('input#username', 'admin');

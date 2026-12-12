@@ -525,8 +525,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
             existingZones={existingZones}
             points={points}
             onPointsChange={setPoints}
-            frameWidth={cameras.find((c) => c.id === selectedCameraId)?.width}
-            frameHeight={cameras.find((c) => c.id === selectedCameraId)?.height}
+            frameWidth={cameras.find((c) => c.id === selectedCameraId)?.width ?? undefined}
+            frameHeight={cameras.find((c) => c.id === selectedCameraId)?.height ?? undefined}
           />
 
           {/* Enforcement Notice: Normal vs Special Gating */}

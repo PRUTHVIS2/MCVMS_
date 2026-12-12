@@ -1460,6 +1460,44 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Vitest: 78/78 passed across 16 test files.
   - Playwright: 8/8 passed across `smoke.spec.ts` and `setup-wizard.spec.ts`.
 
+### Step 10 & Events Filter Update: Severity Clip Defaults & Advanced Event Filters
+- **Status:** PASSED
+- **Date:** 2026-11-14
+- **1. What was built:**
+  - **Severity-Based Clip Size Defaults:**
+    - Updated Rule Builder (`frontend/src/components/setup/RuleBuilder.tsx`):
+      - `low`: Default clip size is 0 (`pre_roll_s = 0`, `hold_s = 0`).
+      - `medium`: Default clip size is 10s pre-roll + 10s hold (`pre_roll_s = 10`, `hold_s = 10`).
+      - `critical`: Retains default 15s pre-roll + 20s hold (`pre_roll_s = 15`, `hold_s = 20`).
+    - Handled automatic application when switching severity buttons, updating presets, and binding inputs with `data-testid="input-pre-roll"` and `data-testid="input-hold"`.
+    - Backend schema default fallback (`backend/app/rules/models.py`) via Pydantic model validator on `ResponseSpec`.
+    - Updated backend rule templates (`backend/app/api/templates.py`).
+    - Event recorder safeguard (`backend/app/services/events.py`): skips zero/negative duration clip generation cleanly with `clip_id = None`.
+    - Event detail drawer dynamic trigger marker (`frontend/src/components/events/EventDetailDrawer.tsx`): dynamically points at 0s for low, 10s for medium, and 15s for critical.
+  - **Advanced Events & Clips Filtering:**
+    - Class dropdown filter (`frontend/src/components/events/EventsPage.tsx` with `data-testid="filter-class"`): allows filtering by `All Classes`, `person`, `car`, `truck`, `bus`, `two_wheeler`, `auto_rickshaw`.
+    - Date range filter (`from : to`) with `data-testid="filter-date-from"` and `data-testid="filter-date-to"`. Supports YYYY-MM-DD and DD/MM/YYYY in Asia/Kolkata timezone.
+    - Time range filter (`from : to`) with `data-testid="filter-time-from"` and `data-testid="filter-time-to"`. Supports HH:MM 24h format and overnight crossing spans.
+    - Automatic split parsing: typing or pasting `from : to` into either input automatically populates both fields.
+    - "Clear filters" button with `data-testid="btn-reset-filters"`.
+- **2. Files added/changed:**
+  - `frontend/src/components/setup/RuleBuilder.tsx` & `RuleBuilder.test.tsx`
+  - `frontend/src/components/events/EventsPage.tsx` & `EventsPage.test.tsx`
+  - `frontend/src/components/events/EventDetailDrawer.tsx`
+  - `frontend/src/utils/date.ts` & `date.test.ts`
+  - `frontend/src/types/index.ts`
+  - `frontend/src/components/setup/SetupWizard.tsx`
+  - `frontend/src/services/api.ts`
+  - `backend/app/rules/models.py`
+  - `backend/app/api/templates.py`
+  - `backend/app/services/events.py`
+  - `PROGRESS.md`
+- **3. Test Results:**
+  - Backend pytest: 117 passed, 1 skipped (100% green).
+  - Vitest: 87 passed across all 16 test files (100% green).
+  - Playwright: 8/8 passed across smoke and setup wizard suites.
+  - TypeScript build (`tsc -b && vite build`): 0 errors.
+
 ---
 
 ### Step 11: People rules (2026-11-22, verified 2026-12-12)
@@ -1585,3 +1623,20 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Live UI leftover findings noted: `EventsPage` Subject cell shows `attributes: [object Object]`, `RuleBuilder` logs `setState`-in-render warning on preset change, and legacy `ID-Card Check` camera feature toggle remains visible in Wizard Step 1 / Cameras tab / `cam01` tile badge.
 - **6. The human checkpoint (copy from PLAN.md):**
   > on a camera with people footage, draw a special zone, register "person in this zone, Mon-Sat 09:00-17:00" and "person stays more than 60 s"; play clips: alerts and clips with pre-roll appear, the negative clip stays quiet; read the PASS/FAIL table from `run_rules` on the real people clips and report mismatches.
+
+---
+
+### Post-Merge Integration Verification (`origin/laptop` `9721a0d` -> `main` `4b66cbc`, 2026-12-12)
+- **What was integrated:** Merged severity-based clip defaults (`low=0+0`, `medium=10+10`, `critical=15+20`), `EventService` zero-duration clip skip, `EventsPage` class/date/time filters, `EventDetailDrawer` severity-aware trigger markers, `commands.md` §7, and `tsc -b` strict fixes into `main`, while explicitly keeping `config/app.yaml` on `yolo11n.pt` (rejecting `detector_idd_best.pt`) and keeping `unregistered_vehicle` removed per 2026-11-22 scope reduction.
+- **Integration checks added:**
+  - `backend/tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api` (and `test_rule_templates_and_presets` preset clip defaults assertions)
+  - `backend/tests/test_events_and_alerts.py::test_merged_person_rules_clip_defaults_and_event_ts_filter`
+  - `frontend/e2e/smoke.spec.ts` (Events class filter + medium-severity `10s` trigger point) & `frontend/e2e/setup-wizard.spec.ts` (`person_in_zone` `10s+10s` defaults)
+- **Results (2026-12-12):**
+  - `ruff check backend/app/api/templates.py backend/app/rules/models.py backend/app/services/events.py`: **All checks passed**
+  - `pytest backend/tests`: **127 passed, 8 warnings in 27.29s**
+  - `run_rules`: `lib_entrance_person.mp4` **PASS** (diff `0.15s`), `entry_gate_person.mp4` **PASS** (`12/12`, diff `0.00s`), `car_exit.mp4` **PASS** (`1/1`, diff `0.11s`)
+  - Frontend `npm run lint` (`oxlint`): **0 errors** (23 warnings)
+  - Frontend `npm run build` (`tsc -b && vite build`): **0 errors** (clean production bundle)
+  - Frontend `npm test -- --run`: **17 files / 94 tests passed**
+  - Frontend `npx playwright test`: **11 passed (4.7s)**

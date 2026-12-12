@@ -1,5 +1,4 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AlertsPage } from './AlertsPage';
 import type { Alert } from '../../types';
 import * as apiModule from '../../services/api';

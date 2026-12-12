@@ -1,4 +1,3 @@
-import { describe, it, expect, vi } from 'vitest';
 import { scaleBox, scaleNormalizedPoint, getAttributeChips, drawZone } from './overlay';
 import type { Track, Zone } from '../types';
 

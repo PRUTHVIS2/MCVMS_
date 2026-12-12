@@ -169,37 +169,39 @@ class EventService:
             # Schedule / cut clip if clipper is present and not dry-run
             clip_id = None
             if self.clipper and not dry:
-                pre_roll = spec.response.pre_roll_s if spec else 15.0
-                hold = spec.response.hold_s if spec else 20.0
+                pre_roll = spec.response.pre_roll_s if spec and spec.response.pre_roll_s is not None else 15.0
+                hold = spec.response.hold_s if spec and spec.response.hold_s is not None else 20.0
                 max_clip = spec.response.max_clip_min if spec else 15.0
                 severity = st.get("severity", "medium")
 
-                req = ClipRequest(
-                    kind="event",
-                    camera_id=camera_id,
-                    start_ts_ms=started_at,
-                    end_ts_ms=ended_at,
-                    pre_roll_s=pre_roll,
-                    hold_s=hold,
-                    max_clip_min=max_clip,
-                    metadata={"event_id": event_id, "severity": severity}
-                )
+                nominal_dur = (ended_at - started_at) / 1000.0 + pre_roll + hold
+                if nominal_dur > 0.0:
+                    req = ClipRequest(
+                        kind="event",
+                        camera_id=camera_id,
+                        start_ts_ms=started_at,
+                        end_ts_ms=ended_at,
+                        pre_roll_s=pre_roll,
+                        hold_s=hold,
+                        max_clip_min=max_clip,
+                        metadata={"event_id": event_id, "severity": severity}
+                    )
 
-                try:
-                    res = self.clipper.process_clip_request(
-                        req,
-                        source_file=source_file,
-                        wait_timeout_s=1.0,
-                        db_conn=db_conn
-                    )
-                    clip_id = res.clip_id
-                    db_conn.execute(
-                        "UPDATE events SET clip_id = ? WHERE id = ?",
-                        (clip_id, event_id)
-                    )
-                    db_conn.commit()
-                except Exception as e:  # noqa: BLE001
-                    logger.error(f"Failed to cut clip for event {event_id}: {e}")
+                    try:
+                        res = self.clipper.process_clip_request(
+                            req,
+                            source_file=source_file,
+                            wait_timeout_s=1.0,
+                            db_conn=db_conn
+                        )
+                        clip_id = res.clip_id
+                        db_conn.execute(
+                            "UPDATE events SET clip_id = ? WHERE id = ?",
+                            (clip_id, event_id)
+                        )
+                        db_conn.commit()
+                    except Exception as e:  # noqa: BLE001
+                        logger.error(f"Failed to cut clip for event {event_id}: {e}")
 
             event_row = self.get_event_by_id(db_conn, event_id) or {}
             ws_manager.broadcast_event("event.ended", event_row)

@@ -1,4 +1,3 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { UsersAuditPage } from './UsersAuditPage';
 import * as apiModule from '../../services/api';

@@ -742,3 +742,149 @@ def test_permissions_matrix_events_and_alerts():
     )
     assert r_false_admin.status_code == 200
     assert r_false_admin.json()["status"] == "false_alarm"
+
+
+def test_merged_person_rules_clip_defaults_and_event_ts_filter():
+    """Integration: merged low/medium clip defaults, plate-free person alerts, and /events from_ts/to_ts."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    conn = get_connection()
+    cam_id = "cam01"
+    line_zone_id = "zone_person_line"
+    poly_zone_id = "zone_person_poly"
+
+    conn.execute(
+        """
+        INSERT INTO zones (id, camera_id, name, kind, shape, points_json, direction, is_read_area, enabled, created_at, updated_at)
+        VALUES (?, ?, 'Gate Line', 'special', 'line', ?, 'in', 0, 1, 1000, 1000)
+        """,
+        # Bottom -> Top so left-to-right crossing matches direction='in'
+        (line_zone_id, cam_id, json.dumps([[0.5, 1.0], [0.5, 0.0]]))
+    )
+    conn.execute(
+        """
+        INSERT INTO zones (id, camera_id, name, kind, shape, points_json, is_read_area, enabled, created_at, updated_at)
+        VALUES (?, ?, 'Walkway Zone', 'special', 'polygon', ?, 0, 1, 1000, 1000)
+        """,
+        (poly_zone_id, cam_id, json.dumps([[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]))
+    )
+
+    low_line_spec = RegisteredActionSpec.model_validate({
+        "name": "Person crosses gate",
+        "subject": {"kind": "person", "where": [], "min_box_px": 50},
+        "trigger": {"template": "line_crossing"},
+        "confirm": {"n_of_m": [1, 1], "min_confidence": 0.5},
+        "response": {"severity": "low"}
+    })
+    med_poly_spec = RegisteredActionSpec.model_validate({
+        "name": "Person in walkway",
+        "subject": {"kind": "person", "where": [], "min_box_px": 50},
+        "trigger": {"template": "presence", "min_seconds": 1.0},
+        "confirm": {"n_of_m": [2, 3], "min_confidence": 0.5},
+        "response": {"severity": "medium"}
+    })
+    assert low_line_spec.response.pre_roll_s == 0.0
+    assert low_line_spec.response.hold_s == 0.0
+    assert med_poly_spec.response.pre_roll_s == 10.0
+    assert med_poly_spec.response.hold_s == 10.0
+
+    for rid, zid, sp, sev in [
+        ("rule_p_line", line_zone_id, low_line_spec, "low"),
+        ("rule_p_poly", poly_zone_id, med_poly_spec, "medium"),
+    ]:
+        conn.execute(
+            """
+            INSERT INTO registered_actions (id, zone_id, name, spec_json, severity, enabled, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 1, 1000, 1000)
+            """,
+            (rid, zid, sp.name, sp.model_dump_json(), sev)
+        )
+    conn.commit()
+
+    def fake_cut(req, source_file=None, wait_timeout_s=1.0, db_conn=None):
+        cid = "clip_person_med"
+        if db_conn is not None:
+            db_conn.execute(
+                """
+                INSERT INTO clips (id, camera_id, kind, status, start_ts, end_ts, duration_s, path, size_bytes, created_at)
+                VALUES (?, ?, ?, 'ready', ?, ?, ?, 'data/clips/clip_person_med.mp4', 1024, 1000)
+                """,
+                (cid, req.camera_id, req.kind, req.start_ts_ms, req.end_ts_ms, 20.0),
+            )
+            db_conn.commit()
+        return SimpleNamespace(clip_id=cid)
+
+    spy_clipper = MagicMock()
+    spy_clipper.process_clip_request.side_effect = fake_cut
+    alert_service = AlertService()
+    event_service = EventService(alert_service=alert_service, clipper=spy_clipper)
+    attr_store = AttributeStore()
+
+    rules, zones = load_rules_for_camera(cam_id, conn)
+    engine = RuleEngine(rules=rules, zones=zones)
+    specs_map = {r.id: r.spec for r in rules}
+
+    t0 = 1793578670000
+    # 1. Line crossing at t0 + 500ms -> low severity (0s+0s clip -> event created with clip_id=None, clipper skipped!)
+    for ts, fx in [(t0, 400.0), (t0 + 500, 600.0)]:
+        frame = TrackedFrame(
+            camera_id=cam_id,
+            ts_ms=ts,
+            frame_size=(1000, 1000),
+            objects=[
+                TrackedObject(track_id=1, cls="person", conf=0.9, xyxy=(fx - 25, 400, fx + 25, 500), foot_point=(fx, 500), ts_ms=ts)
+            ]
+        )
+        for d in engine.step(frame, attr_store.all_attrs(), ts):
+            event_service.handle_decision(d, cam_id, conn, camera_name="Main Gate", rule_spec=specs_map[d.rule_id])
+
+    events_after_line = event_service.get_events(conn, camera_id=cam_id)
+    assert len(events_after_line) == 1
+    assert events_after_line[0]["severity"] == "low"
+    assert events_after_line[0]["clip_id"] is None
+    assert spy_clipper.process_clip_request.call_count == 0
+
+    # 2. Presence inside polygon later at t0 + 10_000ms .. t0 + 11_500ms, then exits at t0 + 14_000ms -> medium severity (10s+10s clip!)
+    t_poly = t0 + 10_000
+    for ts in [t_poly, t_poly + 500, t_poly + 1200]:
+        frame = TrackedFrame(
+            camera_id=cam_id,
+            ts_ms=ts,
+            frame_size=(1000, 1000),
+            objects=[
+                TrackedObject(track_id=2, cls="person", conf=0.92, xyxy=(200, 200, 260, 320), foot_point=(230, 320), ts_ms=ts)
+            ]
+        )
+        for d in engine.step(frame, attr_store.all_attrs(), ts):
+            event_service.handle_decision(d, cam_id, conn, camera_name="Main Gate", rule_spec=specs_map[d.rule_id])
+
+    # Exit zone to end event and trigger clip request
+    empty_ts = t_poly + 4000
+    for d in engine.step(TrackedFrame(camera_id=cam_id, ts_ms=empty_ts, frame_size=(1000, 1000), objects=[]), attr_store.all_attrs(), empty_ts):
+        event_service.handle_decision(d, cam_id, conn, camera_name="Main Gate", rule_spec=specs_map[d.rule_id])
+
+    assert spy_clipper.process_clip_request.call_count == 1
+    clip_req = spy_clipper.process_clip_request.call_args[0][0]
+    assert clip_req.pre_roll_s == 10.0
+    assert clip_req.hold_s == 10.0
+
+    # 3. Verify plate-free person alerts
+    alerts = alert_service.get_alerts(conn)
+    assert len(alerts) == 2
+    for al in alerts:
+        assert "plate" not in al["message"].lower()
+
+    # 4. Verify /api/v1/events timestamp filter (from_ts / to_ts)
+    admin_token = get_token("test_admin")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    r_all = client.get("/api/v1/events", headers=headers)
+    assert r_all.status_code == 200
+    assert len(r_all.json()) == 2
+
+    r_second = client.get(f"/api/v1/events?from_ts={t_poly}&to_ts={empty_ts}", headers=headers)
+    assert r_second.status_code == 200
+    filtered = r_second.json()
+    assert len(filtered) == 1
+    assert filtered[0]["severity"] == "medium"
+    assert filtered[0]["clip_id"] == "clip_person_med"

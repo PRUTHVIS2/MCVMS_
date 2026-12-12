@@ -389,6 +389,10 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
     // Click Person in Zone preset
     await page.selectOption('select[data-testid="select-preset"]', 'person_in_zone');
 
+    // Verify medium severity clip defaults (10s pre-roll + 10s hold)
+    await expect(page.getByTestId('input-pre-roll')).toHaveValue('10');
+    await expect(page.getByTestId('input-hold')).toHaveValue('10');
+
     // Verify Live Sentence Summary
     const sentence = page.getByTestId('live-sentence-summary');
     await expect(sentence).toContainText('Raise a MEDIUM alert');

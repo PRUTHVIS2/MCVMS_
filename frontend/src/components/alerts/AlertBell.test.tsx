@@ -1,5 +1,4 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
 import { AlertBell } from './AlertBell';
 import * as AlertsContext from '../../context/AlertsContext';
 import { Alert } from '../../types';

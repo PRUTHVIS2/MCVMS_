@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
 import { RuleBuilder } from './RuleBuilder';
 
 describe('RuleBuilder Component', () => {
@@ -173,5 +172,52 @@ describe('RuleBuilder Component', () => {
 
     const sentenceSummary = screen.getByTestId('live-sentence-summary');
     expect(sentenceSummary.textContent).toContain("person stays in 'Restricted Lab' for 10 s");
+  });
+
+  it('updates default clip size based on selected severity: low=0, medium=10+10, critical=15+20', () => {
+    const handleSpecChange = vi.fn();
+    render(
+      <RuleBuilder
+        zoneName="Exit Lane"
+        zoneShape="line"
+        onSpecChange={handleSpecChange}
+      />
+    );
+
+    const preRollInput = screen.getByTestId('input-pre-roll') as HTMLInputElement;
+    const holdInput = screen.getByTestId('input-hold') as HTMLInputElement;
+
+    // 1. Click Low severity: default clip size should be 0s pre-roll and 0s hold
+    const lowBtn = screen.getByTestId('severity-btn-low');
+    fireEvent.click(lowBtn);
+
+    let lastSpec = handleSpecChange.mock.calls[handleSpecChange.mock.calls.length - 1][0];
+    expect(lastSpec.response.severity).toBe('low');
+    expect(lastSpec.response.pre_roll_s).toBe(0);
+    expect(lastSpec.response.hold_s).toBe(0);
+    expect(preRollInput.value).toBe('0');
+    expect(holdInput.value).toBe('0');
+
+    // 2. Click Medium severity: default clip size should be 10s pre-roll and 10s hold
+    const mediumBtn = screen.getByTestId('severity-btn-medium');
+    fireEvent.click(mediumBtn);
+
+    lastSpec = handleSpecChange.mock.calls[handleSpecChange.mock.calls.length - 1][0];
+    expect(lastSpec.response.severity).toBe('medium');
+    expect(lastSpec.response.pre_roll_s).toBe(10);
+    expect(lastSpec.response.hold_s).toBe(10);
+    expect(preRollInput.value).toBe('10');
+    expect(holdInput.value).toBe('10');
+
+    // 3. Click Critical severity: default clip size should be 15s pre-roll and 20s hold
+    const criticalBtn = screen.getByTestId('severity-btn-critical');
+    fireEvent.click(criticalBtn);
+
+    lastSpec = handleSpecChange.mock.calls[handleSpecChange.mock.calls.length - 1][0];
+    expect(lastSpec.response.severity).toBe('critical');
+    expect(lastSpec.response.pre_roll_s).toBe(15);
+    expect(lastSpec.response.hold_s).toBe(20);
+    expect(preRollInput.value).toBe('15');
+    expect(holdInput.value).toBe('20');
   });
 });
