@@ -9,6 +9,7 @@ import json
 import logging
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 from app.api.ws import manager as ws_manager
@@ -19,11 +20,14 @@ from app.core.db import get_connection
 from app.core.geometry import point_in_polygon
 from app.core.types import TrackedFrame
 from app.pipeline.analyzer import Analyzer
+from app.plates.eligibility import build_regions
+from app.plates.worker import PlateResult, PlateSession, PlateWorker
 from app.recorder.clipper import Clipper
 from app.rules.engine import CompiledRule, CompiledZone, RuleEngine, RulesConfig
 from app.rules.models import RegisteredActionSpec
 from app.services.events import EventService
 from app.services.exemptions import is_calendar_exempt
+from app.vision.crops import crop_full_res
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +129,8 @@ class CameraRuntime:
         clock: Clock | None = None,
         camera_name: str | None = None,
         source_file: Path | None = None,
-        rules_config: RulesConfig | None = None
+        rules_config: RulesConfig | None = None,
+        plate_worker: PlateWorker | None = None
     ):
         self.camera_id = camera_id
         self.camera_name = camera_name or camera_id
@@ -152,6 +157,18 @@ class CameraRuntime:
         # Subscribe to analyzer
         self.analyzer.subscribe(self.on_tracked_frame)
 
+        # Plates: crops are taken on their own subscriber thread, because on_tracked_frame can be busy for seconds
+        # cutting a clip, often exactly while the vehicle is best visible. Results come back through
+        # _plate_results and are applied at the start of on_tracked_frame, so events have a single writer.
+        self.plate_worker = plate_worker
+        self._plate_sessions: dict[int, PlateSession] = {}
+        self._plate_sessions_lock = threading.Lock()
+        self._plate_results: dict[PlateSession, tuple[PlateResult, bool]] = {}
+        self._plate_results_lock = threading.Lock()
+        self._stopping = False
+        if plate_worker is not None:
+            self.analyzer.subscribe(self.on_plate_frame)
+
     def reload_rules(self, rules: list[CompiledRule], zones: dict[str, CompiledZone]) -> None:
         """Thread-safe hot reload of rules and zones."""
         with self._lock:
@@ -168,6 +185,101 @@ class CameraRuntime:
         rules, zones = load_rules_for_camera(self.camera_id, conn)
         self.reload_rules(rules, zones)
 
+    def on_plate_frame(self, frame: TrackedFrame) -> None:
+        """Queue plate crops of eligible vehicles and finish vehicles that have left."""
+        worker = self.plate_worker
+        if worker is None:
+            return
+        cfg = worker.cfg
+        with self._lock:
+            rules, zones = self.rules, self.zones
+        conn = get_connection()
+        regions = build_regions(
+            rules, zones, frame.frame_size, frame.ts_ms,
+            lambda calendar_id, ts: is_calendar_exempt(self.camera_id, calendar_id, ts, conn)
+        )
+
+        to_finish: list[PlateSession] = []
+        with self._plate_sessions_lock:
+            if self._stopping:
+                return
+            for obj in frame.objects:
+                if obj.cls == "person":
+                    continue
+                session = self._plate_sessions.get(obj.track_id)
+                if session is None:
+                    session = PlateSession(self.camera_id, obj.track_id, self._on_plate)
+                    self._plate_sessions[obj.track_id] = session
+                session.last_seen_ms = frame.ts_ms
+                last = session.last_attempt_ms
+                if (
+                    frame.image is None
+                    or not worker.available
+                    or session.finished
+                    or obj.xyxy[3] - obj.xyxy[1] < cfg.min_vehicle_px
+                    or (last is not None and frame.ts_ms - last < cfg.min_attempt_interval_s * 1000)
+                    or not regions.allow(obj, cfg.line_near_diag)
+                ):
+                    continue
+                vehicle = crop_full_res(frame.image, obj.xyxy, cfg.vehicle_crop_pad_frac)
+                if vehicle.size:
+                    worker.submit(session, vehicle, frame.ts_ms)
+                if session.attempts >= cfg.max_attempts_per_track:
+                    to_finish.append(session)
+
+            for track_id, session in list(self._plate_sessions.items()):
+                if frame.ts_ms - session.last_seen_ms > cfg.track_lost_s * 1000:
+                    del self._plate_sessions[track_id]
+                    session.lost = True
+                    to_finish.append(session)
+        for session in to_finish:
+            worker.finish(session)
+
+    def _on_plate(self, session: PlateSession, result: PlateResult, final: bool) -> None:
+        """Called by the plate worker; only stores the newest result of the vehicle."""
+        with self._plate_results_lock:
+            self._plate_results[session] = (result, final)
+
+    def _apply_plates(self, conn: sqlite3.Connection, now_ms: int) -> set[PlateSession]:
+        """Write new plate results to the attribute store and the events. Returns the finished vehicles."""
+        with self._plate_results_lock:
+            results, self._plate_results = self._plate_results, {}
+        for session, (result, final) in results.items():
+            gone = final and session.lost
+            verdict = result.verdict
+            with self._lock:
+                if gone:
+                    self.attr_store.remove_track(session.track_id)
+                else:
+                    # A flagged plate keeps its text but stays 'unknown', so rule conditions never match it.
+                    self.attr_store.set_attr(
+                        session.track_id, "vehicle", "plate", verdict.text, verdict.conf,
+                        "known" if verdict.status == "ok" else "unknown", now_ms
+                    )
+            try:
+                self.event_service.bind_plate(self.camera_id, session.track_id, result, gone, conn)
+            except (sqlite3.Error, OSError) as e:
+                logger.error(f"Could not store plate for camera {self.camera_id} track {session.track_id}: {e}")
+        return {s for s, (_, final) in results.items() if final}
+
+    def _finish_plates(self, conn: sqlite3.Connection, now_ms: int) -> None:
+        """On stop: finish all vehicles and wait a short time for outstanding reads."""
+        worker = self.plate_worker
+        if worker is None:
+            return
+        with self._plate_sessions_lock:
+            waiting = set(self._plate_sessions.values())
+            self._plate_sessions.clear()
+        for session in waiting:
+            session.lost = True
+            worker.finish(session)
+        deadline = time.monotonic() + worker.cfg.finalize_wait_s
+        while True:
+            waiting -= self._apply_plates(conn, now_ms)
+            if not waiting or time.monotonic() >= deadline:
+                return
+            time.sleep(0.05)
+
     def on_tracked_frame(self, frame: TrackedFrame) -> None:
         """Callback invoked on every TrackedFrame emitted by Analyzer."""
         self.last_frame_ts = frame.ts_ms
@@ -175,6 +287,7 @@ class CameraRuntime:
         now_ms = frame.ts_ms
 
         conn = get_connection()
+        self._apply_plates(conn, now_ms)
 
         def exempt_callback(action_id: str, ts: int) -> bool:
             return is_calendar_exempt(self.camera_id, action_id, ts, conn)
@@ -253,6 +366,8 @@ class CameraRuntime:
     def stop(self) -> None:
         """Gracefully stop runtime and flush open events."""
         self.is_running = False
+        with self._plate_sessions_lock:
+            self._stopping = True
         self.analyzer.stop()
 
         # Flush open events from engine
@@ -277,5 +392,6 @@ class CameraRuntime:
                 )
             except Exception as e:  # noqa: BLE001
                 logger.error(f"Error flushing decision for camera {self.camera_id}: {e}")
+        self._finish_plates(conn, now_ms)
 
         logger.info(f"CameraRuntime({self.camera_id}) stopped.")

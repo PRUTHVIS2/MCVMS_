@@ -11,7 +11,9 @@ models: {}
 heavy_categories: [truck, bus]
 vehicles: {}
 attributes: {}
-plate: {}
+plate:
+  ocr_engine: awiros  # Step 12 gate decision (2026-12-13); needs data/envs/paddle and data/models/awiros_anpr_ocr
+  # Other keys and their defaults: backend/app/plates/settings.py (enabled, queue_size, confirm_formats, ...)
 matching: {}
 identity: {}
 review: {}

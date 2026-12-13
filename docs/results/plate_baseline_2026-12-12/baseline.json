@@ -1,0 +1,2171 @@
+{
+ "date": "2026-12-12",
+ "command": "python scripts/plate_baseline.py --date 2026-12-12 --reuse-crops",
+ "devices": {
+  "awiros": "cpu",
+  "easyocr": "gpu",
+  "easyocr_direct": "gpu",
+  "easyocr_whole": "gpu"
+ },
+ "settings": {
+  "min_vehicle_px": 100,
+  "vehicle_crop_pad_frac": 0.05,
+  "min_attempt_interval_s": 0.2,
+  "max_attempts_per_track": 30,
+  "detector_conf": 0.25,
+  "aspect_min": 1.0,
+  "aspect_max": 7.0,
+  "crop_pad_frac": 0.05,
+  "min_plate_w_px": 60,
+  "min_sharpness": 30.0,
+  "preprocess": [],
+  "polarity_normalise": true,
+  "two_line_aspect": 2.5,
+  "ocr_engine": "awiros",
+  "ocr_fallbacks": [],
+  "easyocr_dir": "data/models/easyocr",
+  "awiros_python": "data/envs/paddle/Scripts/python.exe",
+  "awiros_dir": "data/models/awiros_anpr_ocr",
+  "ocr_start_timeout_s": 120.0,
+  "ocr_read_timeout_s": 10.0,
+  "formats": [
+   "(?:AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TG|TN|TR|TS|UA|UK|UP|WB)[0-9]{2}[A-Z]{1,3}[0-9]{1,4}",
+   "[0-9]{2}BH[0-9]{4}[A-Z]{1,2}"
+  ],
+  "repair_max": 2,
+  "repair_penalty": 0.1,
+  "vote_min_reads": 2,
+  "single_read_min_conf": 0.85,
+  "partial_min_conf": 0.6,
+  "partial_min_known": 4,
+  "sharpness_ref": 200.0,
+  "target_plate_w_px": 120,
+  "match_window_s": 1.5,
+  "match_min_move_frac": 0.5,
+  "report_width_bins": [
+   60,
+   90,
+   120,
+   160
+  ]
+ },
+ "passes": 62,
+ "readable_passes": 50,
+ "matched_passes": 62,
+ "passes_with_usable_crop": 48,
+ "crops": 562,
+ "engines": {
+  "awiros": {
+   "overall": {
+    "passes": 50,
+    "exact": 29,
+    "wrong": 12,
+    "unreadable": 9,
+    "exact_rate": 0.58,
+    "wrong_rate": 0.24,
+    "unreadable_rate": 0.18,
+    "exact_ci95": [
+     0.4423319668777783,
+     0.7062520276543307
+    ],
+    "wrong_ci95": [
+     0.14297252401872207,
+     0.3741294937519236
+    ],
+    "char_accuracy": 0.962872628726287,
+    "precision": 0.7073170731707317
+   },
+   "breakdowns": {
+    "camera": {
+     "cam01": {
+      "passes": 25,
+      "exact": 15,
+      "wrong": 6,
+      "unreadable": 4,
+      "exact_rate": 0.6,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.16,
+      "exact_ci95": [
+       0.40739127785127344,
+       0.7659694233580909
+      ],
+      "wrong_ci95": [
+       0.11496157730326725,
+       0.43430059955238565
+      ],
+      "char_accuracy": 0.9571428571428572,
+      "precision": 0.7142857142857143
+     },
+     "cam03": {
+      "passes": 25,
+      "exact": 14,
+      "wrong": 6,
+      "unreadable": 5,
+      "exact_rate": 0.56,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.2,
+      "exact_ci95": [
+       0.37067017019564436,
+       0.7333462505299744
+      ],
+      "wrong_ci95": [
+       0.11496157730326725,
+       0.43430059955238565
+      ],
+      "char_accuracy": 0.9688888888888888,
+      "precision": 0.7
+     }
+    },
+    "category": {
+     "car": {
+      "passes": 36,
+      "exact": 27,
+      "wrong": 6,
+      "unreadable": 3,
+      "exact_rate": 0.75,
+      "wrong_rate": 0.16666666666666666,
+      "unreadable_rate": 0.08333333333333333,
+      "exact_ci95": [
+       0.5892923231679656,
+       0.8624967616077461
+      ],
+      "wrong_ci95": [
+       0.07870340628564097,
+       0.3189111473467432
+      ],
+      "char_accuracy": 0.9727272727272726,
+      "precision": 0.8181818181818182
+     },
+     "truck": {
+      "passes": 2,
+      "exact": 2,
+      "wrong": 0,
+      "unreadable": 0,
+      "exact_rate": 1.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.0,
+      "exact_ci95": [
+       0.34237195288961925,
+       1.0
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "two_wheeler": {
+      "passes": 12,
+      "exact": 0,
+      "wrong": 6,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.5,
+      "unreadable_rate": 0.5,
+      "exact_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "wrong_ci95": [
+       0.2537781703934222,
+       0.7462218296065778
+      ],
+      "char_accuracy": 0.8962962962962964,
+      "precision": 0.0
+     }
+    },
+    "view": {
+     "front": {
+      "passes": 25,
+      "exact": 15,
+      "wrong": 6,
+      "unreadable": 4,
+      "exact_rate": 0.6,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.16,
+      "exact_ci95": [
+       0.40739127785127344,
+       0.7659694233580909
+      ],
+      "wrong_ci95": [
+       0.11496157730326725,
+       0.43430059955238565
+      ],
+      "char_accuracy": 0.9571428571428572,
+      "precision": 0.7142857142857143
+     },
+     "rear": {
+      "passes": 25,
+      "exact": 14,
+      "wrong": 6,
+      "unreadable": 5,
+      "exact_rate": 0.56,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.2,
+      "exact_ci95": [
+       0.37067017019564436,
+       0.7333462505299744
+      ],
+      "wrong_ci95": [
+       0.11496157730326725,
+       0.43430059955238565
+      ],
+      "char_accuracy": 0.9688888888888888,
+      "precision": 0.7
+     }
+    },
+    "light": {
+     "day": {
+      "passes": 50,
+      "exact": 29,
+      "wrong": 12,
+      "unreadable": 9,
+      "exact_rate": 0.58,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.18,
+      "exact_ci95": [
+       0.4423319668777783,
+       0.7062520276543307
+      ],
+      "wrong_ci95": [
+       0.14297252401872207,
+       0.3741294937519236
+      ],
+      "char_accuracy": 0.962872628726287,
+      "precision": 0.7073170731707317
+     }
+    },
+    "plate_width": {
+     "120-159 px": {
+      "passes": 5,
+      "exact": 4,
+      "wrong": 0,
+      "unreadable": 1,
+      "exact_rate": 0.8,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.2,
+      "exact_ci95": [
+       0.3755282641185388,
+       0.9637768390302125
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "60-89 px": {
+      "passes": 5,
+      "exact": 1,
+      "wrong": 4,
+      "unreadable": 0,
+      "exact_rate": 0.2,
+      "wrong_rate": 0.8,
+      "unreadable_rate": 0.0,
+      "exact_ci95": [
+       0.03622316096978745,
+       0.6244717358814613
+      ],
+      "wrong_ci95": [
+       0.3755282641185388,
+       0.9637768390302125
+      ],
+      "char_accuracy": 0.9177777777777777,
+      "precision": 0.2
+     },
+     "90-119 px": {
+      "passes": 6,
+      "exact": 5,
+      "wrong": 1,
+      "unreadable": 0,
+      "exact_rate": 0.8333333333333334,
+      "wrong_rate": 0.16666666666666666,
+      "unreadable_rate": 0.0,
+      "exact_ci95": [
+       0.43649056343635395,
+       0.9699474141282697
+      ],
+      "wrong_ci95": [
+       0.03005258587173032,
+       0.563509436563646
+      ],
+      "char_accuracy": 0.9833333333333334,
+      "precision": 0.8333333333333334
+     },
+     "<60 px": {
+      "passes": 3,
+      "exact": 0,
+      "wrong": 1,
+      "unreadable": 2,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.3333333333333333,
+      "unreadable_rate": 0.6666666666666666,
+      "exact_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "wrong_ci95": [
+       0.0614903152761605,
+       0.7923450448735121
+      ],
+      "char_accuracy": 0.8888888888888888,
+      "precision": 0.0
+     },
+     ">=160 px": {
+      "passes": 25,
+      "exact": 19,
+      "wrong": 6,
+      "unreadable": 0,
+      "exact_rate": 0.76,
+      "wrong_rate": 0.24,
+      "unreadable_rate": 0.0,
+      "exact_ci95": [
+       0.5656994004476144,
+       0.8850384226967327
+      ],
+      "wrong_ci95": [
+       0.11496157730326725,
+       0.43430059955238565
+      ],
+      "char_accuracy": 0.9639999999999997,
+      "precision": 0.76
+     },
+     "no plate found": {
+      "passes": 6,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    }
+   },
+   "unreadable_reasons": {
+    "no_plate_box": 6,
+    "invalid_format": 1,
+    "low_quality": 1,
+    "too_few_reads": 1
+   },
+   "single_frame_exact_rate": 0.5557586837294333,
+   "ocr_ms_per_read": 170.70400960849537,
+   "if_four_digits_required": {
+    "passes": 50,
+    "exact": 29,
+    "wrong": 2,
+    "unreadable": 19,
+    "exact_rate": 0.58,
+    "wrong_rate": 0.04,
+    "unreadable_rate": 0.38,
+    "exact_ci95": [
+     0.4423319668777783,
+     0.7062520276543307
+    ],
+    "wrong_ci95": [
+     0.011038652660826577,
+     0.13460337877954667
+    ],
+    "char_accuracy": 0.9935483870967741,
+    "precision": 0.9354838709677419
+   },
+   "human_unreadable": {
+    "passes": 12,
+    "plate_shown": 3
+   }
+  },
+  "easyocr": {
+   "overall": {
+    "passes": 50,
+    "exact": 4,
+    "wrong": 0,
+    "unreadable": 46,
+    "exact_rate": 0.08,
+    "wrong_rate": 0.0,
+    "unreadable_rate": 0.92,
+    "exact_ci95": [
+     0.031549003255790686,
+     0.18838502545063704
+    ],
+    "wrong_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "char_accuracy": 1.0,
+    "precision": 1.0
+   },
+   "breakdowns": {
+    "camera": {
+     "cam01": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "cam03": {
+      "passes": 25,
+      "exact": 4,
+      "wrong": 0,
+      "unreadable": 21,
+      "exact_rate": 0.16,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.84,
+      "exact_ci95": [
+       0.06403347608577989,
+       0.34654013980238163
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     }
+    },
+    "category": {
+     "car": {
+      "passes": 36,
+      "exact": 4,
+      "wrong": 0,
+      "unreadable": 32,
+      "exact_rate": 0.1111111111111111,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8888888888888888,
+      "exact_ci95": [
+       0.04406568908741834,
+       0.2531512901503632
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.09642183044857634
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "truck": {
+      "passes": 2,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 2,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "two_wheeler": {
+      "passes": 12,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 12,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "view": {
+     "front": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "rear": {
+      "passes": 25,
+      "exact": 4,
+      "wrong": 0,
+      "unreadable": 21,
+      "exact_rate": 0.16,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.84,
+      "exact_ci95": [
+       0.06403347608577989,
+       0.34654013980238163
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     }
+    },
+    "light": {
+     "day": {
+      "passes": 50,
+      "exact": 4,
+      "wrong": 0,
+      "unreadable": 46,
+      "exact_rate": 0.08,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.92,
+      "exact_ci95": [
+       0.031549003255790686,
+       0.18838502545063704
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.07135003417431873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     }
+    },
+    "plate_width": {
+     "120-159 px": {
+      "passes": 5,
+      "exact": 1,
+      "wrong": 0,
+      "unreadable": 4,
+      "exact_rate": 0.2,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8,
+      "exact_ci95": [
+       0.03622316096978745,
+       0.6244717358814613
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "60-89 px": {
+      "passes": 5,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "90-119 px": {
+      "passes": 6,
+      "exact": 1,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.16666666666666666,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8333333333333334,
+      "exact_ci95": [
+       0.03005258587173032,
+       0.563509436563646
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "<60 px": {
+      "passes": 3,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 3,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     ">=160 px": {
+      "passes": 25,
+      "exact": 2,
+      "wrong": 0,
+      "unreadable": 23,
+      "exact_rate": 0.08,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.92,
+      "exact_ci95": [
+       0.02221993369109193,
+       0.24966512122957818
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "no plate found": {
+      "passes": 6,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    }
+   },
+   "unreadable_reasons": {
+    "too_few_reads": 12,
+    "invalid_format": 24,
+    "no_plate_box": 6,
+    "no_reads": 3,
+    "low_quality": 1
+   },
+   "single_frame_exact_rate": 0.02010968921389397,
+   "ocr_ms_per_read": 16.970401423528283,
+   "if_four_digits_required": {
+    "passes": 50,
+    "exact": 4,
+    "wrong": 0,
+    "unreadable": 46,
+    "exact_rate": 0.08,
+    "wrong_rate": 0.0,
+    "unreadable_rate": 0.92,
+    "exact_ci95": [
+     0.031549003255790686,
+     0.18838502545063704
+    ],
+    "wrong_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "char_accuracy": 1.0,
+    "precision": 1.0
+   },
+   "human_unreadable": {
+    "passes": 12,
+    "plate_shown": 0
+   }
+  },
+  "easyocr_direct": {
+   "overall": {
+    "passes": 50,
+    "exact": 0,
+    "wrong": 0,
+    "unreadable": 50,
+    "exact_rate": 0.0,
+    "wrong_rate": 0.0,
+    "unreadable_rate": 1.0,
+    "exact_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "wrong_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "char_accuracy": null,
+    "precision": null
+   },
+   "breakdowns": {
+    "camera": {
+     "cam01": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "cam03": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "category": {
+     "car": {
+      "passes": 36,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 36,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.09642183044857634
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.09642183044857634
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "truck": {
+      "passes": 2,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 2,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "two_wheeler": {
+      "passes": 12,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 12,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "view": {
+     "front": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "rear": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "light": {
+     "day": {
+      "passes": 50,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 50,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.07135003417431873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.07135003417431873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "plate_width": {
+     "120-159 px": {
+      "passes": 5,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "60-89 px": {
+      "passes": 5,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "90-119 px": {
+      "passes": 6,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "<60 px": {
+      "passes": 3,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 3,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     ">=160 px": {
+      "passes": 25,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 25,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "no plate found": {
+      "passes": 6,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    }
+   },
+   "unreadable_reasons": {
+    "invalid_format": 30,
+    "too_few_reads": 13,
+    "no_plate_box": 6,
+    "low_quality": 1
+   },
+   "single_frame_exact_rate": 0.0,
+   "ocr_ms_per_read": 14.27879110318911,
+   "if_four_digits_required": {
+    "passes": 50,
+    "exact": 0,
+    "wrong": 0,
+    "unreadable": 50,
+    "exact_rate": 0.0,
+    "wrong_rate": 0.0,
+    "unreadable_rate": 1.0,
+    "exact_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "wrong_ci95": [
+     0.0,
+     0.07135003417431873
+    ],
+    "char_accuracy": null,
+    "precision": null
+   },
+   "human_unreadable": {
+    "passes": 12,
+    "plate_shown": 0
+   }
+  },
+  "easyocr_whole": {
+   "overall": {
+    "passes": 50,
+    "exact": 6,
+    "wrong": 2,
+    "unreadable": 42,
+    "exact_rate": 0.12,
+    "wrong_rate": 0.04,
+    "unreadable_rate": 0.84,
+    "exact_ci95": [
+     0.05617523710624646,
+     0.23805078886623582
+    ],
+    "wrong_ci95": [
+     0.011038652660826577,
+     0.13460337877954667
+    ],
+    "char_accuracy": 0.975,
+    "precision": 0.75
+   },
+   "breakdowns": {
+    "camera": {
+     "cam01": {
+      "passes": 25,
+      "exact": 1,
+      "wrong": 2,
+      "unreadable": 22,
+      "exact_rate": 0.04,
+      "wrong_rate": 0.08,
+      "unreadable_rate": 0.88,
+      "exact_ci95": [
+       0.007096050386699165,
+       0.19544472405022525
+      ],
+      "wrong_ci95": [
+       0.02221993369109193,
+       0.24966512122957818
+      ],
+      "char_accuracy": 0.9333333333333332,
+      "precision": 0.3333333333333333
+     },
+     "cam03": {
+      "passes": 25,
+      "exact": 5,
+      "wrong": 0,
+      "unreadable": 20,
+      "exact_rate": 0.2,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8,
+      "exact_ci95": [
+       0.08860454100652487,
+       0.3913133553653824
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     }
+    },
+    "category": {
+     "car": {
+      "passes": 36,
+      "exact": 6,
+      "wrong": 2,
+      "unreadable": 28,
+      "exact_rate": 0.16666666666666666,
+      "wrong_rate": 0.05555555555555555,
+      "unreadable_rate": 0.7777777777777778,
+      "exact_ci95": [
+       0.07870340628564097,
+       0.3189111473467432
+      ],
+      "wrong_ci95": [
+       0.015369663767066846,
+       0.18144974107611211
+      ],
+      "char_accuracy": 0.975,
+      "precision": 0.75
+     },
+     "truck": {
+      "passes": 2,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 2,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.6576280471103807
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "two_wheeler": {
+      "passes": 12,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 12,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.2425007574992425
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    },
+    "view": {
+     "front": {
+      "passes": 25,
+      "exact": 1,
+      "wrong": 2,
+      "unreadable": 22,
+      "exact_rate": 0.04,
+      "wrong_rate": 0.08,
+      "unreadable_rate": 0.88,
+      "exact_ci95": [
+       0.007096050386699165,
+       0.19544472405022525
+      ],
+      "wrong_ci95": [
+       0.02221993369109193,
+       0.24966512122957818
+      ],
+      "char_accuracy": 0.9333333333333332,
+      "precision": 0.3333333333333333
+     },
+     "rear": {
+      "passes": 25,
+      "exact": 5,
+      "wrong": 0,
+      "unreadable": 20,
+      "exact_rate": 0.2,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8,
+      "exact_ci95": [
+       0.08860454100652487,
+       0.3913133553653824
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.13319649395317873
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     }
+    },
+    "light": {
+     "day": {
+      "passes": 50,
+      "exact": 6,
+      "wrong": 2,
+      "unreadable": 42,
+      "exact_rate": 0.12,
+      "wrong_rate": 0.04,
+      "unreadable_rate": 0.84,
+      "exact_ci95": [
+       0.05617523710624646,
+       0.23805078886623582
+      ],
+      "wrong_ci95": [
+       0.011038652660826577,
+       0.13460337877954667
+      ],
+      "char_accuracy": 0.975,
+      "precision": 0.75
+     }
+    },
+    "plate_width": {
+     "120-159 px": {
+      "passes": 5,
+      "exact": 1,
+      "wrong": 0,
+      "unreadable": 4,
+      "exact_rate": 0.2,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8,
+      "exact_ci95": [
+       0.03622316096978745,
+       0.6244717358814613
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "60-89 px": {
+      "passes": 5,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.43449149475208104
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     "90-119 px": {
+      "passes": 6,
+      "exact": 1,
+      "wrong": 0,
+      "unreadable": 5,
+      "exact_rate": 0.16666666666666666,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 0.8333333333333334,
+      "exact_ci95": [
+       0.03005258587173032,
+       0.563509436563646
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": 1.0,
+      "precision": 1.0
+     },
+     "<60 px": {
+      "passes": 3,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 3,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.5615060804490177
+      ],
+      "char_accuracy": null,
+      "precision": null
+     },
+     ">=160 px": {
+      "passes": 25,
+      "exact": 4,
+      "wrong": 2,
+      "unreadable": 19,
+      "exact_rate": 0.16,
+      "wrong_rate": 0.08,
+      "unreadable_rate": 0.76,
+      "exact_ci95": [
+       0.06403347608577989,
+       0.34654013980238163
+      ],
+      "wrong_ci95": [
+       0.02221993369109193,
+       0.24966512122957818
+      ],
+      "char_accuracy": 0.9666666666666667,
+      "precision": 0.6666666666666666
+     },
+     "no plate found": {
+      "passes": 6,
+      "exact": 0,
+      "wrong": 0,
+      "unreadable": 6,
+      "exact_rate": 0.0,
+      "wrong_rate": 0.0,
+      "unreadable_rate": 1.0,
+      "exact_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "wrong_ci95": [
+       0.0,
+       0.3903430336530645
+      ],
+      "char_accuracy": null,
+      "precision": null
+     }
+    }
+   },
+   "unreadable_reasons": {
+    "invalid_format": 24,
+    "no_plate_box": 6,
+    "too_few_reads": 10,
+    "no_reads": 1,
+    "low_quality": 1
+   },
+   "single_frame_exact_rate": 0.031078610603290677,
+   "ocr_ms_per_read": 11.980109074746165,
+   "if_four_digits_required": {
+    "passes": 50,
+    "exact": 6,
+    "wrong": 2,
+    "unreadable": 42,
+    "exact_rate": 0.12,
+    "wrong_rate": 0.04,
+    "unreadable_rate": 0.84,
+    "exact_ci95": [
+     0.05617523710624646,
+     0.23805078886623582
+    ],
+    "wrong_ci95": [
+     0.011038652660826577,
+     0.13460337877954667
+    ],
+    "char_accuracy": 0.975,
+    "precision": 0.75
+   },
+   "human_unreadable": {
+    "passes": 12,
+    "plate_shown": 0
+   }
+  }
+ },
+ "comparisons": [
+  {
+   "a": "awiros",
+   "b": "easyocr",
+   "only_a_exact": 25,
+   "only_b_exact": 0,
+   "p": 5.960464477539063e-08
+  },
+  {
+   "a": "awiros",
+   "b": "easyocr_direct",
+   "only_a_exact": 29,
+   "only_b_exact": 0,
+   "p": 3.725290298461914e-09
+  },
+  {
+   "a": "awiros",
+   "b": "easyocr_whole",
+   "only_a_exact": 23,
+   "only_b_exact": 0,
+   "p": 2.384185791015625e-07
+  },
+  {
+   "a": "easyocr",
+   "b": "easyocr_direct",
+   "only_a_exact": 4,
+   "only_b_exact": 0,
+   "p": 0.125
+  },
+  {
+   "a": "easyocr",
+   "b": "easyocr_whole",
+   "only_a_exact": 0,
+   "only_b_exact": 2,
+   "p": 0.5
+  },
+  {
+   "a": "easyocr_direct",
+   "b": "easyocr_whole",
+   "only_a_exact": 0,
+   "only_b_exact": 6,
+   "p": 0.03125
+  }
+ ],
+ "per_pass": [
+  {
+   "camera": "cam01",
+   "pass_no": 1,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 257.5982666015625,
+   "usable_crops": 13,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "wrong"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 2,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 142.960693359375,
+   "usable_crops": 15,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 3,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 270.8682861328125,
+   "usable_crops": 10,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 4,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 258.3944091796875,
+   "usable_crops": 11,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 5,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 169.38450622558594,
+   "usable_crops": 11,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "wrong"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 6,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 7,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 193.481689453125,
+   "usable_crops": 19,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 8,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 228.24603271484375,
+   "usable_crops": 26,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 9,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 124.3482666015625,
+   "usable_crops": 1,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 10,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 118.785888671875,
+   "usable_crops": 5,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 11,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 179.6128387451172,
+   "usable_crops": 23,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 12,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 274.5816116333008,
+   "usable_crops": 4,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 13,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 204.2740478515625,
+   "usable_crops": 7,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 14,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 15,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 290.8331756591797,
+   "usable_crops": 14,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 16,
+   "category": "truck",
+   "human_readable": true,
+   "plate_w_px": 306.33648681640625,
+   "usable_crops": 16,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 17,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 267.9171142578125,
+   "usable_crops": 7,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 18,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 19,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 249.92868041992188,
+   "usable_crops": 2,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 20,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 226.1098175048828,
+   "usable_crops": 22,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 21,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 286.09478759765625,
+   "usable_crops": 16,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 22,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 90.02728271484375,
+   "usable_crops": 13,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 23,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 213.4392547607422,
+   "usable_crops": 6,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 24,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 207.0,
+   "usable_crops": 19,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 25,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 258.8687744140625,
+   "usable_crops": 12,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam01",
+   "pass_no": 26,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 1,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 172.87962341308594,
+   "usable_crops": 10,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 2,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 125.97206115722656,
+   "usable_crops": 25,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 3,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 107.90669250488281,
+   "usable_crops": 22,
+   "awiros": "exact",
+   "easyocr": "exact",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 4,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 160.42057037353516,
+   "usable_crops": 22,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 5,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 90.13079833984375,
+   "usable_crops": 15,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 6,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 7,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 142.6817855834961,
+   "usable_crops": 24,
+   "awiros": "exact",
+   "easyocr": "exact",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 8,
+   "category": "truck",
+   "human_readable": true,
+   "plate_w_px": 168.79824829101562,
+   "usable_crops": 13,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 9,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 62.798797607421875,
+   "usable_crops": 1,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 10,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 160.58956909179688,
+   "usable_crops": 22,
+   "awiros": "exact",
+   "easyocr": "exact",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 11,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 114.97227478027344,
+   "usable_crops": 24,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 12,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 99.2322998046875,
+   "usable_crops": 1,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 13,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 164.58653259277344,
+   "usable_crops": 23,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 14,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 15,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 208.56341552734375,
+   "usable_crops": 24,
+   "awiros": "exact",
+   "easyocr": "exact",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "exact"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 16,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 163.9336395263672,
+   "usable_crops": 21,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 17,
+   "category": "car",
+   "human_readable": true,
+   "plate_w_px": 148.41858673095703,
+   "usable_crops": 4,
+   "awiros": "exact",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 18,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 75.23788166046143,
+   "usable_crops": 3,
+   "awiros": "shown",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 19,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 67.3540210723877,
+   "usable_crops": 2,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 20,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 41.4889440536499,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 21,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 64.75785636901855,
+   "usable_crops": 8,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 22,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 83.82726287841797,
+   "usable_crops": 5,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 23,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 59.99423027038574,
+   "usable_crops": 4,
+   "awiros": "shown",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 24,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 42.9420280456543,
+   "usable_crops": 1,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 25,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 46.02488374710083,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 26,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 27,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 67.78706741333008,
+   "usable_crops": 3,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 28,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 56.20901584625244,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 29,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 30,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 57.31206130981445,
+   "usable_crops": 1,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 31,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 32,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": 72.85144424438477,
+   "usable_crops": 6,
+   "awiros": "wrong",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 33,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 34,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 66.38011932373047,
+   "usable_crops": 4,
+   "awiros": "shown",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 35,
+   "category": "two_wheeler",
+   "human_readable": true,
+   "plate_w_px": null,
+   "usable_crops": 0,
+   "awiros": "unreadable",
+   "easyocr": "unreadable",
+   "easyocr_direct": "unreadable",
+   "easyocr_whole": "unreadable"
+  },
+  {
+   "camera": "cam03",
+   "pass_no": 36,
+   "category": "two_wheeler",
+   "human_readable": false,
+   "plate_w_px": 73.6572494506836,
+   "usable_crops": 2,
+   "awiros": "withheld",
+   "easyocr": "withheld",
+   "easyocr_direct": "withheld",
+   "easyocr_whole": "withheld"
+  }
+ ]
+}

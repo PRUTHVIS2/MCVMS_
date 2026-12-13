@@ -1,5 +1,6 @@
 import sqlite3
-from typing import Dict
+from collections.abc import Callable
+from typing import Any, Dict
 from pydantic import BaseModel
 
 from app.core.db import get_connection
@@ -36,6 +37,20 @@ def get_dropped_frames() -> Dict[str, int]:
 def reset_dropped_frames() -> None:
     """Reset dropped frame counts (e.g. for testing)."""
     _dropped_frame_counts.clear()
+
+
+_components: Dict[str, Callable[[], Dict[str, Any]]] = {}
+
+
+def register_component(name: str, status: Callable[[], Dict[str, Any]]) -> None:
+    """Register a function that returns the current status of a component, such as the plate reader."""
+    _components[name] = status
+
+
+def get_component(name: str) -> Dict[str, Any]:
+    """Status of a component, or 'idle' when it is not registered."""
+    provider = _components.get(name)
+    return provider() if provider else {"status": "idle", "message": "Not started"}
 
 
 class HealthStatus(BaseModel):

@@ -157,6 +157,15 @@ export interface SystemHealth {
   disk: DiskHealth;
   gpu: GpuStats;
   decode_errors: Record<string, number>;
+  plate_reader?: {
+    status: 'idle' | 'loading' | 'ok' | 'off';
+    message: string;
+    engine?: string;
+    queue_length?: number;
+    queue_drops?: number;
+    reads?: number;
+    errors?: number;
+  };
   plate_accuracy?: {
     wrong_accepted_rate: number;
     target: string;

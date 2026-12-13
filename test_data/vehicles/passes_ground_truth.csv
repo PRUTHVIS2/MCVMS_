@@ -1,2 +1,63 @@
 clip,camera,pass_no,approx_time_s,true_plate,plate_readable,category,colour,view,light,direction,notes
-example_gate_01.mp4,cam01,1,12.5,KA05AB1234,yes,car,white,front,day,in,EXAMPLE ROW - delete me
+01M6M739T3A20YBEA4NWGG4CBZ.mp4,cam01,1,14.2,KA01NH3921,yes,car,red,front,day,out,
+01M6MFJHSXEP9Z7CSF1WC9CDK4.mp4,cam01,2,11.1,KA01AT6830,yes,car,white,front,day,out,later partly hidden by pedestrians
+01M6MATP89ZRJP894KN7NH74HG.mp4,cam01,3,13.5,KA41ME5834,yes,car,green,front,day,out,
+01M6M7KK5QEY2NN3PAVFB9TVFR.mp4,cam01,4,14.4,KA05MY7044,yes,car,grey_silver,front,day,out,
+01M6M7M1GMJF0EYXA689P9AVJN.mp4,cam01,5,13.6,KA01MN5325,yes,car,grey_silver,front,day,out,plate partly hidden by pedestrian after 14 s
+01M6M7P2J71R8AJ34MV9RMZF94.mp4,cam01,6,15.3,KA02EV4312,yes,two_wheeler,black,front,day,out,non-standard font
+01M6NHSSYN2BMN5A1F48FJ922W.mp4,cam01,7,17.4,KA11D1442,yes,car,white,front,day,out,
+01M6M7VKKMAA7YEQ9W0ECKDF0V.mp4,cam01,8,14.1,KA01MS5850,yes,car,black,front,day,out,
+01M6M83SA0A6GY1T9FRRK3KY95.mp4,cam01,9,15.5,KA41MC9919,yes,car,white,front,day,out,small plate
+01M6MGA9XJ9C7XMEBXGW56442Q.mp4,cam01,10,10.4,KA03JQ8696,yes,two_wheeler,black,front,day,out,two-line; rides ahead of the car in the same clip
+01M6MGA9XJ9C7XMEBXGW56442Q.mp4,cam01,11,14.6,KA51AN0347,yes,car,white,front,day,out,
+01M6MGEAA47HMA6680XV80EABJ.mp4,cam01,12,14.4,KA05NF8076,yes,car,grey_silver,front,day,out,
+01M6MGJMFQZZ0BKG48P9EFFKN5.mp4,cam01,13,14,KA05NK8587,yes,car,grey_silver,front,day,out,green EV plate in shadow
+01M6MGJMFQZZ0BKG48P9EFFKN5.mp4,cam01,14,17.3,,no,two_wheeler,blue,front,day,out,green EV plate; second vehicle in the same clip
+01M6MGKD4D6V3B8YFP4QHTVKV9.mp4,cam01,15,14.5,KA03AE6603,yes,car,white,front,day,out,
+01M6MGM5K3X57FMJT5GE7AKY4V.mp4,cam01,16,14.7,KA41AA0877,yes,truck,white,front,day,out,pickup
+01M6MGS3RN7ZKNVGB7VTRDW1TG.mp4,cam01,17,14.2,KA53MG8118,yes,car,white,front,day,out,plate bolt near last digits
+01M6MGSC572JZHWEA4DF2XHR39.mp4,cam01,18,14.4,KA59K2805,yes,two_wheeler,black,front,day,out,
+01M6MGWK0V492W29K6TZ64V1KE.mp4,cam01,19,13.9,KA05NS5123,yes,car,green,front,day,out,very dark green
+01M6MGXW32FPFVN8HY2Z7P5GHY.mp4,cam01,20,14.4,KA01AL8177,yes,car,white,front,day,out,
+01M6NJYN4HMFHF9GE4SG6BMNQG.mp4,cam01,21,15.7,KA41MB9022,yes,car,blue,front,day,out,
+01M6M93C2JBSHANT7X4JWMEHKQ.mp4,cam01,22,11.9,KA09MM6659,yes,car,red,front,day,out,green EV plate
+01M6M94TMXRM9YXNJFE556C1YP.mp4,cam01,23,13.6,KA01MP9324,yes,car,grey_silver,front,day,out,
+01M6M9GSSBSR5WYE3EC78C828Y.mp4,cam01,24,14.7,KA41D4094,yes,car,white,front,day,out,
+01M9N74T4XY93P5418SR7QG78W.mp4,cam01,25,14.7,KA05AD2184,yes,car,white,front,day,out,
+01M9N61TKTVPFYA8WVZA8DC7YA.mp4,cam01,26,14.8,KA02LJ3958,yes,two_wheeler,black,front,day,out,green EV plate
+01M6MFJNGMCWY6NNBAB7KZQP2S.mp4,cam03,1,15.25,KA01AT6830,yes,car,white,rear,day,out,parked auto-rickshaw also in view
+01M6MFSEFXJCY7ED7G73FYRBMF.mp4,cam03,2,15.1,KA05MY7044,yes,car,grey_silver,rear,day,out,
+01M6MFSZ5CXS95NGF63PPGRW9K.mp4,cam03,3,15.25,KA01MN5325,yes,car,grey_silver,rear,day,out,
+01M6MG1NVXGF0S3V77MZASNN0Q.mp4,cam03,4,15.7,KA01MS5850,yes,car,black,rear,day,out,
+01M6MGDVXDQJP3N6K1NVX0ZMSZ.mp4,cam03,5,14.95,KA05NF8076,yes,car,grey_silver,rear,day,out,
+01M6MGJ93K1B1TJJE3D1Y43PRP.mp4,cam03,6,14.6,KA05NK8587,yes,car,grey_silver,rear,day,out,green EV plate
+01M6MGK7ET9ZHY5J6PGW3111J1.mp4,cam03,7,15.85,KA03AE6603,yes,car,white,rear,day,out,
+01M6MGM47KX5S0848803Z1QQXX.mp4,cam03,8,15.25,KA41AA0877,yes,truck,white,rear,day,out,pickup
+01M6MGRNFHJ3XNEMNJ66Z83Z1K.mp4,cam03,9,14.65,KA53MG8118,yes,car,white,rear,day,out,
+01M6MGXJFCJ2HJJFXSSTDHCYC1.mp4,cam03,10,14.95,KA01AL8177,yes,car,white,rear,day,out,
+01M6NH3DNBKCY0X9EHNQNWTF42.mp4,cam03,11,14.2,KA01NH3921,yes,car,red,rear,day,out,green EV plate
+01M6NHFNY01DAAFGWNSSJ0CMCH.mp4,cam03,12,15.25,KA41ME5834,yes,car,green,rear,day,out,
+01M6NHQYTNA6Q6RZTNWTJ8YX76.mp4,cam03,13,16,KA11D1442,yes,car,white,rear,day,out,
+01M6NJ3YJZV29TQR93889EG4ZJ.mp4,cam03,14,16.3,KA41MC9919,yes,car,white,rear,day,out,
+01M6NJ47NA54K7X9J64KP23ZJJ.mp4,cam03,15,14.95,KA51AN0347,yes,car,white,rear,day,out,
+01M6NJWQWM0ZE4Q60F6RVRES9N.mp4,cam03,16,15.7,KA41MB9022,yes,car,blue,rear,day,out,
+01M6NK3HBDY4TVEZF5TDY6ZV66.mp4,cam03,17,15.7,KA09MM6659,yes,car,red,rear,day,out,green EV plate
+01M6MFJ84HSX7TD4TFX29Y89EG.mp4,cam03,18,13.9,,no,two_wheeler,black,rear,day,out,two-line; KA41*3601; * is Y or V (best guess Y)
+01M6MFVXSR7HWTC3GHH0BX4TDA.mp4,cam03,19,14.8,,no,two_wheeler,black,rear,day,out,two-line; non-standard font
+01M6MGJ3KVW68QS0QY3NXWQX83.mp4,cam03,20,13.9,,no,two_wheeler,black,rear,day,out,two-line; KA05L**623 (best guess KA05LZ9623)
+01M6MGMMNN65EJ6A9PAMNK27CQ.mp4,cam03,21,14.5,KA02HJ9681,yes,two_wheeler,black,rear,day,out,two-line
+01M6NH3T37TS42T350F1F0KNMQ.mp4,cam03,22,13.3,KA02JF6253,yes,two_wheeler,white,rear,day,out,two-line; overexposed after 13.5 s
+01M6NH9BY50BZ7AP61DAWYFZY9.mp4,cam03,23,13.6,,no,two_wheeler,black,rear,day,out,two-line; KA05*L4607; * is Q or D (best guess Q)
+01M6NHX1EAZA707W4D9M1MZ30G.mp4,cam03,24,13.7,KA41Y5140,yes,two_wheeler,black,rear,day,out,two-line
+01M6NJ0RE8GJDPVZJPT2J1TQB6.mp4,cam03,25,13.6,KA01KX2011,yes,two_wheeler,black,rear,day,out,two-line
+01M6NJCHDE6MPVY2B536NBJ27F.mp4,cam03,26,15.4,,no,two_wheeler,blue,rear,day,out,two-line green EV plate; KA*1E**1*5; rides behind the car in the same clip
+01M6NJK6PY36AVG4CC6MAHVTVT.mp4,cam03,27,13.9,KA59K2805,yes,two_wheeler,black,rear,day,out,two-line
+01M6NJVPCYW0RYTYY3YD2BZPPX.mp4,cam03,28,14,,no,two_wheeler,black,rear,day,out,two-line; KA05*K6009; * is Q or D (best guess Q)
+01M6NJVYC2NXTN4Y9WM1D8S7QK.mp4,cam03,29,14.2,,no,two_wheeler,black,rear,day,out,two-line; KA02***57*; plate damaged or dirty
+01M6NK1SB7VZY9W5MTHXYN2G5V.mp4,cam03,30,14.1,KA05QK0109,yes,two_wheeler,black,rear,day,out,
+01M7APYB5MC7G0J70BFNK7H04N.mp4,cam03,31,15.05,,no,two_wheeler,black,rear,day,out,two-line; KA05**3476
+01M7APZC2S2Y8TEGFKK50WAMNT.mp4,cam03,32,14.2,KA41EU1753,yes,two_wheeler,black,rear,day,out,two-line
+01M7AQ5KHJPQAXN4003TGK8S61.mp4,cam03,33,14.5,,no,two_wheeler,grey_silver,rear,day,out,two-line; motion blur
+01M7AQ6J8YFQY0N90C46PSXQ0Y.mp4,cam03,34,14.8,,no,two_wheeler,black,rear,day,out,two-line
+01M7ARBBTTCPG25S7062CCWP95.mp4,cam03,35,13.6,KA09HB8559,yes,two_wheeler,black,rear,day,out,two-line
+01M7ARGPS5G18AGZ9GHA8SEPAG.mp4,cam03,36,15.4,,no,two_wheeler,black,rear,day,out,two-line; too far away

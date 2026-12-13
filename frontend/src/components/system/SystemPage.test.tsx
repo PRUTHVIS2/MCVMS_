@@ -66,6 +66,21 @@ describe('SystemPage Component', () => {
     });
   });
 
+  it('shows a banner only when plate reading is off', async () => {
+    const base = await apiModule.api.getSystemHealth();
+    const health = vi.spyOn(apiModule.api, 'getSystemHealth');
+
+    health.mockResolvedValue({ ...base, plate_reader: { status: 'ok', message: 'Reading plates', reads: 7, queue_drops: 2 } });
+    const { unmount } = render(<SystemPage />);
+    await waitFor(() => expect(screen.getByTestId('plate-reader-status')).toHaveTextContent('ok, 7 reads, 2 dropped'));
+    expect(screen.queryByTestId('plate-reader-banner')).not.toBeInTheDocument();
+    unmount();
+
+    health.mockResolvedValue({ ...base, plate_reader: { status: 'off', message: 'Weights not found' } });
+    render(<SystemPage />);
+    await waitFor(() => expect(screen.getByTestId('plate-reader-banner')).toHaveTextContent('Weights not found'));
+  });
+
   it('renders "About accuracy" limitations section without ID-card text', async () => {
     render(<SystemPage />);
 

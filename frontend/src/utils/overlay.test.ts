@@ -73,6 +73,12 @@ describe('overlay coordinate and scaling maths', () => {
 
     const unknownChips = getAttributeChips(trackWithUnknownPlate);
     expect(unknownChips).toContain('plate unknown');
+
+    const flaggedTrack: Track = {
+      ...trackWithUnknownPlate,
+      attributes: { plate: { value: 'KA05AB12', conf: 0.9, state: 'unknown' } },
+    };
+    expect(getAttributeChips(flaggedTrack)).toEqual(['KA05AB12 (plate not readable)']);
   });
 
   it('draws normal zone with dotted grey stroke and proper dash pattern', () => {

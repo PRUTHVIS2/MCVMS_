@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 from ultralytics.engine.results import Boxes
+from ultralytics.trackers.basetrack import BaseTrack
 from ultralytics.trackers.byte_tracker import BYTETracker
 
 from app.core.types import Detection, TrackedObject
@@ -19,7 +20,11 @@ class Tracker:
             gmc_method='sparseOptFlow',
             fuse_score=False
         )
+        # BYTETracker resets the process-wide id counter when it is created. With several cameras that would give
+        # a new vehicle the id (and so the plate) of one still being tracked on another camera, so keep counting.
+        ids_used = BaseTrack._count
         self.tracker = BYTETracker(args)
+        BaseTrack._count = ids_used
         self.frame_id = 0
         
     def update(self, detections: list[Detection], img: np.ndarray, ts_ms: int) -> list[TrackedObject]:

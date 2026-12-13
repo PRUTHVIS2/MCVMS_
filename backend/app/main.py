@@ -24,7 +24,7 @@ from app.api import (
 from app.config import config
 from app.core.clock import Clock
 from app.core.db import get_connection
-from app.core.health import get_health_status
+from app.core.health import get_health_status, register_component
 from app.core.security import decrypt_url, get_password_hash
 from app.pipeline.analyzer import Analyzer
 from app.pipeline.camera_runtime import (
@@ -33,6 +33,8 @@ from app.pipeline.camera_runtime import (
     register_runtime,
     unregister_runtime,
 )
+from app.plates.settings import load_plate_settings
+from app.plates.worker import PlateWorker
 from app.recorder.clipper import Clipper
 from app.recorder.ffmpeg_recorder import FFmpegRecorder
 from app.services.alerts import AlertService
@@ -54,7 +56,11 @@ active_recorders: dict[str, FFmpegRecorder] = {}
 
 alert_service = AlertService()
 clipper = Clipper()
-event_service = EventService(alert_service=alert_service, clipper=clipper)
+plate_worker = PlateWorker(load_plate_settings())
+register_component("plate_reader", lambda: plate_worker.status())
+event_service = EventService(
+    alert_service=alert_service, clipper=clipper, plates_available=lambda: plate_worker.available
+)
 shared_detector: Detector | None = None
 
 
@@ -132,6 +138,7 @@ async def camera_monitor():
                                 detector=shared_detector,
                                 tracker=Tracker(fps=int(src.fps or 25))
                             )
+                            plate_worker.start()
                             rules, zones = load_rules_for_camera(cam_id, conn)
                             runtime = CameraRuntime(
                                 camera_id=cam_id,
@@ -141,7 +148,8 @@ async def camera_monitor():
                                 zones=zones,
                                 clipper=clipper,
                                 clock=clock,
-                                camera_name=cam["name"]
+                                camera_name=cam["name"],
+                                plate_worker=plate_worker
                             )
                             register_runtime(runtime)
                             runtime.start()
@@ -235,6 +243,7 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass
     active_runtimes_map.clear()
+    plate_worker.stop()
 
     for rec in list(active_recorders.values()):
         try:

@@ -228,9 +228,12 @@ def rebuild_index(
             severity = metadata.get("severity", "medium")
             event_kind = metadata.get("event_kind", kind)
             track_id = metadata.get("track_id")
-            subject_json = json.dumps(metadata.get("subject", {}))
+            # Plate fields are top-level in the sidecar because they arrive after the clip was cut.
+            plate_keys = ("plate", "plate_confidence", "plate_status", "plate_crop")
+            subject = {**metadata.get("subject", {}), **{k: meta[k] for k in plate_keys if k in meta}}
+            subject_json = json.dumps(subject)
 
-            conn.execute(
+            restored = conn.execute(
                 """
                 INSERT OR IGNORE INTO events (
                     id, action_id, zone_id, camera_id, severity, kind,
@@ -244,6 +247,9 @@ def rebuild_index(
                     vehicle_id, sighting_id, clip_id
                 )
             )
+            if restored.rowcount and meta.get("plate"):
+                # Separate, so that clips without a plate also restore into a database without migration 002.
+                conn.execute("UPDATE events SET plate_key = ? WHERE id = ?", (meta["plate"], event_id))
             stats["restored_events"] += 1
 
     if not dry_run:

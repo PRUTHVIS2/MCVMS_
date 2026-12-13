@@ -72,6 +72,17 @@ export const SystemPage: React.FC = () => {
         </div>
       ) : health ? (
         <>
+          {health.plate_reader?.status === 'off' && (
+            <div
+              role="alert"
+              data-testid="plate-reader-banner"
+              className="p-4 bg-amber-950/60 border border-amber-700 rounded-xl text-xs text-amber-200"
+            >
+              <strong className="font-semibold">Number plates are not being read.</strong> {health.plate_reader.message}.
+              Alerts and recording are not affected.
+            </div>
+          )}
+
           {/* Top Stat Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Storage / Disk */}
@@ -164,6 +175,15 @@ export const SystemPage: React.FC = () => {
                     {health.cameras.filter((c) => c.status === 'online').length}
                   </span>
                 </div>
+                {health.plate_reader && (
+                  <div className="flex justify-between py-1 border-b border-slate-800/60">
+                    <span className="text-slate-400">Plate Reader:</span>
+                    <span className="font-mono text-slate-300" data-testid="plate-reader-status">
+                      {health.plate_reader.status}, {health.plate_reader.reads ?? 0} reads,{' '}
+                      {health.plate_reader.queue_drops ?? 0} dropped
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between py-1">
                   <span className="text-slate-400">Decode Errors:</span>
                   <span className="font-mono text-slate-300">

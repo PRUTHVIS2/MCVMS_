@@ -20,7 +20,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 
 | Gate                   | Metric                                                                 | Value | Decision |
 | ---------------------- | ---------------------------------------------------------------------- | ----- | -------- |
-| Step 12 plate baseline | passes labelled / exact-match / character accuracy / unreadable share / wrong-read rate |       |          |
+| Step 12 plate baseline | passes labelled / exact-match / character accuracy / unreadable share / wrong-read rate | 62 (50 human-readable) / Awiros 58.0% / 96.3% / 18.0% / 24.0%; best EasyOCR variant 12.0% / 97.5% / 84.0% / 4.0% | 2026-12-13 (human): keep Awiros; good enough to continue; a read that fails the plate format check is shown but flagged as not readable; no camera moved |
 
 ## Step status
 
@@ -38,8 +38,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | 9    | Frontend: events, playback, system                   | APPROVED           | 2026-11-04 | 1        | Events list + detail drawer with clip player (15s pre-roll marker), alerts page, system health + accuracy limitations, users & audit page                                                   |
 | 10   | Frontend: setup wizard (milestone A)                 | PASSED             | 2026-11-04 | 1        | Setup wizard per docs/08 s4: features, polygon/line canvas, normal/special gating, rule builder with live sentence, dry run with timeline markers, zones/rules manager, calendar exemptions |
 | 11   | People rules                                         | PASSED             | 2026-12-12 | 1        | Person presets (person_in_zone, person_dwell, person_count, person_line) & min_box_px; scope cleanup (removed person_no_id/unregistered_vehicle & id_state/registry attrs); plate-free person alerts; 6 synthetic + 2 real run_rules PASS; live cam03 walkthrough & AuthContext login-error fix |
-| 12   | Plate OCR baseline (DECISION GATE)                   | NOT_STARTED        |            |          |                                                                                                                                                                                             |
-| 13   | Live plate reading                                   | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 12   | Plate OCR baseline (DECISION GATE)                   | APPROVED           | 2026-12-12 | 1        | Code, tests and baseline report done (172 tests pass); gate decided 2026-12-13: Awiros, continue |
+| 13   | Live plate reading                                   | PASSED             | 2026-12-13 | 1        | 198 backend and 95 frontend tests pass; real-time check on 60 labelled clips matches Step 12 (29 of 50 correct). Waiting for the human checkpoint and approval |
 | 14   | Plate in the UI and search (milestone B)             | NOT_STARTED        |            |          |                                                                                                                                                                                             |
 | 15   | System health, benchmarks, retention                 | NOT_STARTED        |            |          |                                                                                                                                                                                             |
 | 16   | Hardening, demo, handover                            | NOT_STARTED        |            |          |                                                                                                                                                                                             |
@@ -75,6 +75,11 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | Rules check: entry_gate_person | Expected=12, Actual=12, Diff=0.00s (PASS) | python -m app.tools.run_rules --clip test_data/events/entry_gate_person.mp4 --answer test_data/events/entry_gate_person.json | 2026-12-12 |
 | YOLO11n person detection: lib_entrance_person | 558 dets / 800 frames, 2 tracks, avg conf 0.518, avg h 323.1 px | Detector + Tracker (yolo11n.pt) on test_data/events/lib_entrance_person.mp4 | 2026-11-22 |
 | YOLO11n person detection: entry_gate_person | 3685 dets / 800 frames, 88 tracks (30 >=15f), avg conf 0.592, avg h 284.8 px | Detector + Tracker (yolo11n.pt) on test_data/events/entry_gate_person.mp4 | 2026-11-22 |
+| Plate baseline, Awiros: exact / wrong / unreadable | 29 / 12 / 9 of 50 | python scripts/plate_baseline.py --date 2026-12-12 --reuse-crops | 2026-12-12 |
+| Plate baseline, EasyOCR (no split, best variant): exact / wrong / unreadable | 6 / 2 / 42 of 50 | python scripts/plate_baseline.py --date 2026-12-12 --reuse-crops | 2026-12-12 |
+| Awiros OCR time per read (CPU) | 171 ms (2941 ms before the denormal fix) | python scripts/plate_baseline.py --date 2026-12-12 --reuse-crops | 2026-12-13 |
+| Live plates, Awiros, real time: correct / wrong / flagged / unreadable | 29 / 3 / 10 / 8 of 50 (Step 12 reads with the same flag rule: 29 / 2 / 11 / 8) | python scripts/plate_live_check.py --baseline-date 2026-12-12 | 2026-12-13 |
+| Live plates: analysis rate / plate reads / dropped crops / errors | 20.0 fps median, 19.95 fps minimum / 1536 / 38 / 0 | python scripts/plate_live_check.py --baseline-date 2026-12-12 | 2026-12-13 |
 
 ## Step reports
 
@@ -1640,3 +1645,210 @@ tests/test_zone_rule_api.py ...........                                   [100%]
   - Frontend `npm run build` (`tsc -b && vite build`): **0 errors** (clean production bundle)
   - Frontend `npm test -- --run`: **17 files / 94 tests passed**
   - Frontend `npx playwright test`: **11 passed (4.7s)**
+
+---
+
+### Step 12: Plate OCR baseline (DECISION GATE)
+- **Status:** APPROVED (human, 2026-12-13). Built, tested and measured; gate decided on 2026-12-13 (see 7). The human looked at the output later that day and kept the decision: "the results are good enough for now".
+- **Date:** 2026-12-12, gate decision 2026-12-13
+- **1. What was built:**
+  The plate pipeline as batch tools: plate detection in the full-resolution vehicle crop, quality gate, OCR engines behind one interface (EasyOCR in three variants, Awiros in a separate PaddlePaddle process), normalisation with look-alike repair, and multi-frame voting. `plate_probe` shows the reads of one clip; `plate_baseline.py` measures all labelled passes with every engine on the same crops.
+- **2. Files added/changed:**
+  - `backend/app/plates/` (`settings`, `normalise`, `voting`, `preprocess`, `detect`, `ocr`, `awiros_worker`, `batch`, `metrics`, `baseline`)
+  - `backend/app/tools/plate_probe.py`, `scripts/plate_baseline.py`, `backend/tests/test_plates.py`
+  - `backend/pyproject.toml` (registered the `gpu` and `integration` test markers)
+  - `test_data/vehicles/passes_ground_truth.csv` (labels, requested and corrected by the human)
+  - `docs/results/plate_baseline_2026-12-12/` (report, numbers, chart; no plate texts)
+  - Local only, not in git: `data/models/plate.pt`, `data/models/easyocr/`, `data/models/awiros_anpr_ocr/`, `data/envs/paddle/`, `data/plate_baseline/`
+- **3. Real test output** (`cd backend; .venv\Scripts\python.exe -m pytest -v`, last 60 lines):
+```text
+tests/test_run_rules_synthetic.py::test_synthetic_count_threshold PASSED [ 77%]
+tests/test_run_rules_synthetic.py::test_synthetic_schedule_boundary PASSED [ 78%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_enters_zone PASSED [ 79%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_dwell PASSED    [ 79%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_count PASSED    [ 80%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_line_crossing PASSED [ 80%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_schedule_boundary PASSED [ 81%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_negative PASSED [ 81%]
+tests/test_sources.py::test_file_timesource PASSED                       [ 82%]
+tests/test_sources.py::test_file_source_timestamps PASSED                [ 83%]
+tests/test_sources.py::test_rtsp_frozen_stream_and_reconnect PASSED      [ 83%]
+tests/test_stream_info_and_ws.py::test_stream_info_endpoint PASSED       [ 84%]
+tests/test_stream_info_and_ws.py::test_stream_info_incharge_permission PASSED [ 84%]
+tests/test_stream_info_and_ws.py::test_websocket_subscribe PASSED        [ 85%]
+tests/test_stream_info_and_ws.py::test_rtsp_source_low_latency_env PASSED [ 86%]
+tests/test_system_and_events_api.py::test_system_health_endpoint PASSED  [ 86%]
+tests/test_system_and_events_api.py::test_system_config_summary PASSED   [ 87%]
+tests/test_system_and_events_api.py::test_audit_logs_endpoint PASSED     [ 87%]
+tests/test_system_and_events_api.py::test_event_clip_range_request PASSED [ 88%]
+tests/test_system_and_events_api.py::test_event_keyframes_endpoint PASSED [ 88%]
+tests/test_vision.py::test_crop_full_res PASSED                          [ 89%]
+tests/test_vision.py::test_scripted_detector_analyzer PASSED             [ 90%]
+tests/test_vision.py::test_class_map_filters PASSED                      [ 90%]
+tests/test_vision.py::test_analyzer_slow_consumer PASSED                 [ 91%]
+tests/test_vision.py::test_class_map_stub PASSED                         [ 91%]
+tests/test_zone_rule_api.py::test_zone_geometry_validation PASSED        [ 92%]
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection PASSED    [ 93%]
+tests/test_zone_rule_api.py::test_zone_downgrade_conflict PASSED         [ 93%]
+tests/test_zone_rule_api.py::test_action_spec_validation_rules PASSED    [ 94%]
+tests/test_zone_rule_api.py::test_rule_templates_and_presets PASSED      [ 94%]
+tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api PASSED [ 95%]
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability PASSED [ 95%]
+tests/test_zone_rule_api.py::test_calendar_exemptions_crud PASSED        [ 96%]
+tests/test_zone_rule_api.py::test_incharge_forbidden_on_zones_actions_calendar PASSED [ 97%]
+tests/test_zone_rule_api.py::test_audit_logging_for_zones_and_actions PASSED [ 97%]
+tests/test_zone_rule_api.py::test_delete_action_with_referencing_events_and_exemptions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_hot_reload_into_active_runtime PASSED  [ 98%]
+tests/test_zone_rule_api.py::test_dry_run_action PASSED                  [ 99%]
+tests/test_zone_rule_api.py::test_measure_latency_tool PASSED            [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_auth.py::test_login_success
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\passlib\handlers\argon2.py:716: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+    _argon2_cffi.__version__, max_version)
+
+tests/test_zone_rule_api.py::test_zone_geometry_validation
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection
+tests/test_zone_rule_api.py::test_action_spec_validation_rules
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\telemetry\_api.py:240: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 172 passed, 8 warnings in 54.39s =======================
+```
+  `ruff check` is clean on all new files; `ruff check app` still reports the same 175 older findings as before this step.
+- **4. Exact commands for the human to run and check:**
+```powershell
+# read docs/results/plate_baseline_2026-12-12/report.md, then from the repository root:
+backend\.venv\Scripts\python.exe scripts\plate_baseline.py --date 2026-12-12 --reuse-crops   # a few minutes
+backend\.venv\Scripts\python.exe scripts\plate_baseline.py                                    # full run including the videos
+cd backend; .venv\Scripts\python.exe -m app.tools.plate_probe --clip <clip.mp4> --engine awiros
+```
+- **5. Decisions, deviations, limitations:**
+  - **Result:** Awiros read 29 of 50 plates exactly, the best EasyOCR variant 6 of 50; on no pass was EasyOCR right and Awiros wrong. Awiros: cars 27/36, trucks 2/2, two-wheelers 0/12.
+  - **Wrong plates:** 12 of 50 with Awiros; 10 of these have missing characters, which still fit the layout because the spec allows 1 to 4 final digits. Withholding plates that do not end in four digits would give 29 exact, 2 wrong, 19 unreadable (counterfactual, not applied; the rule was suggested by this same data and real plates with fewer digits would be withheld too).
+  - **Awiros showed a plate on 3 of the 12 passes a human could not read.**
+  - **Two runs.** The first run had a bug: normal plates on dark cars were colour-inverted before EasyOCR. It gave EasyOCR 3 exact and 1 wrong; after the fix 4 and 0. The `easyocr_whole` variant was added after the first run because the two-line split of docs/05 s3 (aspect below 2.5) cuts tilted one-line plates on cam01 (85% of its car crops are below 2.5). The crops and all settings stayed the same and Awiros was unaffected. First report: `data/plate_baseline/2026-12-12/report_before_polarity_fix/`.
+  - The replacement polarity check looks for a green (EV) background. It inverted no normal plate in this set but misses many frames of two shadowed EV plates, and it ignores black rental plates. The choice was checked on the same crops that are evaluated.
+  - Awiros drops characters on the authors' own samples too; their published `sample_results.json` shows the same outputs, so this is the model and not our setup.
+  - **Speed fix (2026-12-13).** The Awiros test timed out once on a rerun. Cause: about 22 million of the published weights are denormal floats, which made single reads take 3 s normally and up to 90 s at times. The worker now sets them to zero. All 562 baseline reads kept the same text and confidence, and a read takes 171 ms on the CPU instead of 2941 ms (EasyOCR 12 to 17 ms on the GPU). The report was regenerated; the older files are in `data/plate_baseline/2026-12-12/before_denormal_fix/`.
+  - `--reuse-crops` now ignores the configured engine when it checks that settings are unchanged, because the engine does not affect the crops.
+  - The EasyOCR pipeline and Awiros do not get the same preparation: Awiros gets the plain crop, as its authors use it.
+  - Not measured: plate detector precision, recall and mAP50 (docs/09 s4.2), because no plate boxes are labelled. All passes are in daylight, so nothing is known about night. Many vehicles appear on both cameras, so the 50 passes are not independent.
+  - The plate text of every label is in `test_data/`; the report folder has none, plate texts and crops stay under `data/`.
+- **6. The human checkpoint (copy from PLAN.md):**
+  > read the baseline report. **Decide together** whether plate reading is good enough on these camera angles, what to show when it is not ("plate unreadable"), and whether any camera needs repositioning. Record the decision.
+- **7. Gate decision (human, 2026-12-13):**
+  - **Engine:** Awiros. `plate.ocr_engine: awiros` is set in `config/app.yaml`.
+  - **Good enough:** yes, continue. Known limit: two-wheelers were 0 of 12 exact. Later that day the human limited the plate feature to cars and trucks (29 of 38 exact).
+  - **Why two-wheelers fail (looked at afterwards, test not part of the report):** of the 12, 4 had no plate found, 1 only poor images, and 7 were read wrong or not at all. Awiros drops a character of the bottom row of two-line plates: the last four digits were right in 0 of the 29 crops. Joining the two rows into one line before reading gave 4 correct, 2 wrong without a flag and 1 flagged of those 7, on this same data. Not built, by the human's decision.
+  - **Reads that fail the format check:** show the text that was read and flag it as not readable, instead of hiding it. The check is a regular expression that also requires four final digits for state-series plates. With no text at all, show "plate unreadable". To be built in Step 13, where the plate is attached to the event and clip; not built yet.
+  - **Expected effect on this data (from the report's what-if, not a new run):** of 50 readable passes, 29 shown correct, 2 shown wrong without a flag, 11 shown with a flag (10 of them wrong plates), 8 with no plate. The rule came from this same data, so it needs checking on new clips.
+  - **Cameras:** none is moved. The human suggested cropping to the vehicle box; the pipeline and this baseline already do that at full resolution, so it brings no further gain.
+
+### Step 13: Live plate reading
+- **Status:** PASSED by the agent's tests and the real-time check (section 5). NOT approved: the human checkpoint (section 6) is open.
+- **Date:** 2026-12-13
+- **1. What was built:**
+  Plates are read live for vehicles in (or, for line rules, near) a zone with an armed vehicle rule. One background worker with a bounded queue reads crops from the full-resolution frame and votes over the frames of a vehicle. The plate goes to the event, the alert text, the clip sidecar (with the best plate crop next to the clip) and a search index, also when it is only known after the event has ended. If weights or OCR are missing, plates are off, the System page says why, and everything else works.
+- **2. Files added/changed:**
+  - New: `backend/app/plates/worker.py`, `backend/app/plates/eligibility.py`, `backend/migrations/002_event_plates.sql`, `backend/tests/test_plate_live.py`, `scripts/plate_live_check.py`
+  - Backend: `plates/settings.py`, `plates/voting.py` (`judge`), `plates/batch.py`, `pipeline/camera_runtime.py`, `pipeline/analyzer.py`, `services/events.py`, `services/alerts.py`, `recorder/clipper.py` (`update_sidecar`), `tools/rebuild_index.py`, `core/health.py`, `core/types.py`, `core/geometry.py`, `vision/tracker.py`, `api/system.py`, `main.py`, `config/app.yaml`, `scripts/plate_baseline.py`
+  - Frontend: System page banner and counters, flagged plates in the live overlay
+- **3. Real test output** (`cd backend; .venv\Scripts\python.exe -m pytest -v`, last 60 lines; frontend `npx vitest run`: 17 files, 95 tests passed, `tsc -b` clean):
+```text
+tests/test_run_rules_synthetic.py::test_synthetic_count_threshold PASSED [ 80%]
+tests/test_run_rules_synthetic.py::test_synthetic_schedule_boundary PASSED [ 81%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_enters_zone PASSED [ 81%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_dwell PASSED    [ 82%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_count PASSED    [ 82%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_line_crossing PASSED [ 83%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_schedule_boundary PASSED [ 83%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_negative PASSED [ 84%]
+tests/test_sources.py::test_file_timesource PASSED                       [ 84%]
+tests/test_sources.py::test_file_source_timestamps PASSED                [ 85%]
+tests/test_sources.py::test_rtsp_frozen_stream_and_reconnect PASSED      [ 85%]
+tests/test_stream_info_and_ws.py::test_stream_info_endpoint PASSED       [ 86%]
+tests/test_stream_info_and_ws.py::test_stream_info_incharge_permission PASSED [ 86%]
+tests/test_stream_info_and_ws.py::test_websocket_subscribe PASSED        [ 87%]
+tests/test_stream_info_and_ws.py::test_rtsp_source_low_latency_env PASSED [ 87%]
+tests/test_system_and_events_api.py::test_system_health_endpoint PASSED  [ 88%]
+tests/test_system_and_events_api.py::test_system_config_summary PASSED   [ 88%]
+tests/test_system_and_events_api.py::test_audit_logs_endpoint PASSED     [ 89%]
+tests/test_system_and_events_api.py::test_event_clip_range_request PASSED [ 89%]
+tests/test_system_and_events_api.py::test_event_keyframes_endpoint PASSED [ 90%]
+tests/test_vision.py::test_crop_full_res PASSED                          [ 90%]
+tests/test_vision.py::test_scripted_detector_analyzer PASSED             [ 91%]
+tests/test_vision.py::test_class_map_filters PASSED                      [ 91%]
+tests/test_vision.py::test_analyzer_slow_consumer PASSED                 [ 92%]
+tests/test_vision.py::test_class_map_stub PASSED                         [ 92%]
+tests/test_zone_rule_api.py::test_zone_geometry_validation PASSED        [ 93%]
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection PASSED    [ 93%]
+tests/test_zone_rule_api.py::test_zone_downgrade_conflict PASSED         [ 94%]
+tests/test_zone_rule_api.py::test_action_spec_validation_rules PASSED    [ 94%]
+tests/test_zone_rule_api.py::test_rule_templates_and_presets PASSED      [ 95%]
+tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api PASSED [ 95%]
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability PASSED [ 96%]
+tests/test_zone_rule_api.py::test_calendar_exemptions_crud PASSED        [ 96%]
+tests/test_zone_rule_api.py::test_incharge_forbidden_on_zones_actions_calendar PASSED [ 97%]
+tests/test_zone_rule_api.py::test_audit_logging_for_zones_and_actions PASSED [ 97%]
+tests/test_zone_rule_api.py::test_delete_action_with_referencing_events_and_exemptions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_hot_reload_into_active_runtime PASSED  [ 98%]
+tests/test_zone_rule_api.py::test_dry_run_action PASSED                  [ 99%]
+tests/test_zone_rule_api.py::test_measure_latency_tool PASSED            [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_auth.py::test_login_success
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\passlib\handlers\argon2.py:716: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+    _argon2_cffi.__version__, max_version)
+
+tests/test_zone_rule_api.py::test_zone_geometry_validation
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection
+tests/test_zone_rule_api.py::test_action_spec_validation_rules
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\telemetry\_api.py:240: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 198 passed, 8 warnings in 134.37s (0:02:14) =================
+```
+- **4. Exact commands for the human to run and check:**
+```powershell
+# Close games and other GPU programs first. Start MediaMTX, then from backend/:
+.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+.venv\Scripts\python.exe -m app.tools.fake_camera --clip <clip with a readable plate.mp4> --cam cam01
+# and in frontend/:  npm run dev     then watch Events, Alerts and System in the browser
+# Real-time check against the Step 12 baseline, from the repository root (about 35 min):
+backend\.venv\Scripts\python.exe scripts\plate_live_check.py --baseline-date 2026-12-12
+```
+- **5. Decisions, deviations, limitations:**
+  - **Gate decisions applied:** Awiros; a plate that fails the format check (four final digits) is shown with "(flagged: plate not readable)". Its attribute stays `unknown`, so a rule condition on the plate never matches it.
+  - **"plate pending":** the alert appears at once, usually before the plate is read. It then says "plate pending" and changes to the plate or to "plate unreadable". PLAN.md names only the last two.
+  - **Line rules:** a line has no inside, so vehicles within two box diagonals of it are read. With a read area on the camera, the read area decides.
+  - **Tracker ids:** each new tracker reset the process-wide id counter, so with several cameras a new vehicle could get the id, and the plate, of another one. `vision/tracker.py` now keeps counting.
+  - **Sidecars:** the clip repair job wrote back an old copy and could have erased a late plate. All later changes now merge into the current file.
+  - **Database:** migration 002 adds `events.plate_key` and `events_plate_fts` (the Step 1 schema only had an index for the unused sightings). Tried on a copy of the app database: 991 events before and after, integrity ok. It runs at the next start of the app.
+  - **OCR threads:** Awiros now uses 4 CPU threads (`plate.awiros_threads`). Measured while a game was loading the PC: median 256 ms per read against 435 ms with one thread, same text on all 141 sampled baseline crops, confidences equal to within 0.00003.
+  - **Real-time check (run by the human, 2026-12-13, 60 clips, 62 passes, `docs/results/plate_live_2026-12-13/live_check.json`):** 29 correct, 3 wrong, 10 flagged, 8 unreadable of the 50 plates a human can read. The Step 12 reads with the same flag rule give 29 / 2 / 11 / 8. Four passes changed: two from flagged to correct, one from correct to wrong, one from correct to flagged. The two that got worse (cam01 #12 and #15) were each replayed twice with no dropped crops: #12 was correct both times, #15 correct once and flagged once. So results near the limit vary from run to run with the frames that are read; this is one run, not an average.
+  - **By vehicle type:** cars and trucks 29 of 38 correct; two-wheelers 0 of 12 (6 flagged, 6 unreadable). Two-wheeler plates do not work with this set-up.
+  - **Of the 12 passes whose plate a human cannot read:** 5 flagged, 7 unreadable, none shown as a normal plate.
+  - **Speed:** median 20.0 fps, minimum 19.95 fps (project minimum 8). 38 crops dropped against 1536 reads. One camera at a time; several cameras at once are not measured (Step 15).
+  - **Events:** all 81 vehicle-rule events ended with a plate status. Do not use `passes_with_event` (49) and `events_with_same_plate` (47) from this JSON file: the script also counted person-rule events, which never carry a plate. The script is corrected; the full run was not repeated.
+  - **Limitation found, not changed:** the tracker sometimes relabels a two-wheeler with its rider as `person` under the same track id (seen on cam03 #22 and #23). After 2 s as a person the vehicle counts as gone, so plate reads after that no longer reach its earlier events.
+  - `plate.budget_reads_per_s` (docs/05) is not built: one worker and the bounded queue already limit the load. Partial patterns such as KA05**34 are not shown.
+  - **Found, not changed (outside this step):** in live mode nothing sets `category`, `heavy` or `colour`, so rules with those conditions, such as the heavy-vehicle preset, cannot fire on a real camera; they work only in `run_rules` and the synthetic tests.
+- **6. The human checkpoint (copy from PLAN.md):**
+  > loop a vehicle clip with a visible plate through a zone with a vehicle rule: the event and the alert show the plate and the clip sidecar contains it; a clip with an unreadable plate shows "plate unreadable".

@@ -87,6 +87,20 @@ def point_in_polygon(
     return inside
 
 
+def distance_to_segment(
+    point: tuple[float, float],
+    a: tuple[float, float],
+    b: tuple[float, float]
+) -> float:
+    """Shortest distance from a point to the line segment a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length_sq = dx * dx + dy * dy
+    t = 0.0
+    if length_sq > 0:
+        t = max(0.0, min(1.0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length_sq))
+    return ((point[0] - a[0] - t * dx) ** 2 + (point[1] - a[1] - t * dy) ** 2) ** 0.5
+
+
 def line_side(
     p1: tuple[float, float],
     p2: tuple[float, float],

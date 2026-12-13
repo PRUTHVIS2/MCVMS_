@@ -39,6 +39,10 @@ target-version = "py311"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "gpu: needs a GPU or model weights; skips with a reason when they are missing",
+    "integration: needs external programs or environments; skips with a reason when they are missing",
+]
 
 [[tool.uv.index]]
 name = "pytorch"

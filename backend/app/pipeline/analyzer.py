@@ -90,7 +90,8 @@ class Analyzer:
                     camera_id=self.camera_id,
                     ts_ms=ts,
                     frame_size=(w, h),
-                    objects=tracked_objects
+                    objects=tracked_objects,
+                    image=frame
                 )
                 
                 import queue

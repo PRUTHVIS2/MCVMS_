@@ -44,9 +44,13 @@ def format_rule_alert_message(
     escalated: bool = False,
     subject_info: dict[str, Any] | None = None,
     is_id_rule: bool = False,
-    timezone_str: str | None = None
+    timezone_str: str | None = None,
+    plate_pending: bool = False
 ) -> str:
-    """Generate concise one-line alert message per docs/08 section 5."""
+    """Generate concise one-line alert message per docs/08 section 5.
+
+    `plate_pending` means the plate is still being read; the message is updated when the result is known.
+    """
     time_str = format_local_time(ts_ms, timezone_str)
 
     # Check subject kind
@@ -66,11 +70,14 @@ def format_rule_alert_message(
         col = attrs.get("colour", {}).get("value") or subject_info.get("colour")
         if col:
             vehicle_details.append(str(col))
-        plt = attrs.get("plate", {}).get("value") or subject_info.get("plate")
-        if plt:
+        plate_attr = attrs.get("plate", {})
+        plt = plate_attr.get("value") or subject_info.get("plate")
+        if plt and (plate_attr.get("state") == "unknown" or subject_info.get("plate_status") == "flagged"):
+            vehicle_details.append(f"{plt} (flagged: plate not readable)")
+        elif plt:
             vehicle_details.append(str(plt))
         elif subject_info.get("kind") == "vehicle" or subject_info.get("cls") in ("car", "truck", "bus", "two_wheeler", "auto_rickshaw"):
-            vehicle_details.append("plate unknown")
+            vehicle_details.append("plate pending" if plate_pending else "plate unreadable")
 
     prefix = f"{' '.join(vehicle_details)} · " if vehicle_details else ""
     sev_upper = severity.upper()
@@ -186,6 +193,19 @@ class AlertService:
             logger.error(f"Failed to dispatch alert notification: {e}")
 
         return self._enrich_alert(alert_data, db_conn)
+
+    def update_event_message(self, db_conn: sqlite3.Connection, event_id: str, message: str) -> None:
+        """Replace the text of the open alert of an event, for example once its plate is known."""
+        row = db_conn.execute(
+            "SELECT id, message FROM alerts WHERE event_id = ? AND kind = 'rule' AND status = 'open'", (event_id,)
+        ).fetchone()
+        if row is None or row["message"] == message:
+            return
+        db_conn.execute("UPDATE alerts SET message = ? WHERE id = ?", (message, row["id"]))
+        db_conn.commit()
+        updated = self.get_alert_by_id(db_conn, row["id"])
+        if updated:
+            ws_manager.broadcast_alert("alert.updated", updated)
 
     def _resolve_camera_name(self, camera_id: str, db_conn: sqlite3.Connection) -> str:
         """Resolve human-readable camera name from camera_id."""

@@ -12,6 +12,7 @@ import os
 import json
 import hashlib
 import subprocess
+import threading
 import time
 import logging
 from datetime import datetime, timezone
@@ -111,6 +112,25 @@ def parse_segment_timestamp(filename_or_path: str, tz: Optional[Any] = timezone.
         return int(dt.timestamp() * 1000)
     except Exception:
         return None
+
+
+_sidecar_lock = threading.Lock()
+
+
+def update_sidecar(sidecar_path: Path, changes: dict[str, Any]) -> None:
+    """Merge `changes` into a sidecar.
+
+    The clip repair job and late plate results change the same file from different threads, so nobody may write back
+    a copy read earlier.
+    """
+    with _sidecar_lock:
+        with open(sidecar_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        data.update(changes)
+        tmp = sidecar_path.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+        tmp.replace(sidecar_path)
 
 
 def compute_sha256(filepath: Path) -> str:
@@ -704,9 +724,7 @@ class Clipper:
         
         # If still incomplete and no additional segments appeared, avoid redundant re-encode
         if clip_row and clip_row["status"] == "incomplete" and is_partial:
-            sidecar_data["retry_count"] = current_retries + 1
-            with open(sidecar_path, "w", encoding="utf-8") as f:
-                json.dump(sidecar_data, f, indent=2)
+            update_sidecar(sidecar_path, {"retry_count": current_retries + 1})
             return None
 
         cut_success = self.cut_clip_from_segments(segments, final_mp4, start_ts, duration_s)
@@ -723,15 +741,10 @@ class Clipper:
         key_frames = self.extract_key_frames(final_mp4, measured_dur_s)
 
         # Update sidecar
-        sidecar_data["status"] = status
-        sidecar_data["status_reason"] = status_reason
-        sidecar_data["duration_s"] = measured_dur_s
-        sidecar_data["sha256"] = sha256
-        sidecar_data["size_bytes"] = size_bytes
-        sidecar_data["key_frames"] = key_frames
-        sidecar_data["retry_count"] = current_retries + 1
-        with open(sidecar_path, "w", encoding="utf-8") as f:
-            json.dump(sidecar_data, f, indent=2)
+        update_sidecar(sidecar_path, {
+            "status": status, "status_reason": status_reason, "duration_s": measured_dur_s, "sha256": sha256,
+            "size_bytes": size_bytes, "key_frames": key_frames, "retry_count": current_retries + 1,
+        })
 
         # Update DB
         if db_conn is not None:

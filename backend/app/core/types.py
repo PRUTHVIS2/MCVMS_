@@ -25,6 +25,8 @@ class TrackedFrame:
     ts_ms: int
     frame_size: tuple[int, int]
     objects: list[TrackedObject]
+    # Full-resolution frame the boxes belong to; plates are cropped from it. None in synthetic and batch use.
+    image: Any | None = field(default=None, repr=False, compare=False)
 
 @dataclass(frozen=True)
 class AttrValue:

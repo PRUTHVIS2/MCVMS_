@@ -11,19 +11,40 @@ docs/04_ZONES_AND_RULES.md sections 5-6, docs/08_API_AND_UI.md sections 1, 2, 5:
 import json
 import logging
 import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import cv2
 import ulid
 
 from app.api.ws import manager as ws_manager
 from app.core.clock import Clock
-from app.recorder.clipper import Clipper, ClipRequest
+from app.plates.worker import PlateResult
+from app.recorder.clipper import Clipper, ClipRequest, update_sidecar
 from app.rules.engine import Decision
 from app.rules.models import RegisteredActionSpec
 from app.services.alerts import AlertService, format_rule_alert_message
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class _PlateTrack:
+    """Plate of one tracked vehicle and the events it caused, kept until the vehicle is gone."""
+
+    result: PlateResult | None = None
+    events: list[dict[str, Any]] = field(default_factory=list)
+
+
+def plate_fields(result: PlateResult, crop_name: str | None = None) -> dict[str, Any]:
+    """Plate fields as stored in `subject_json` and in the clip sidecar."""
+    v = result.verdict
+    return {
+        "plate": v.text, "plate_confidence": round(v.conf, 3) if v.text else None, "plate_status": v.status,
+        "plate_crop": crop_name,
+    }
 
 
 class EventService:
@@ -33,13 +54,17 @@ class EventService:
         self,
         alert_service: AlertService | None = None,
         clipper: Clipper | None = None,
-        clock: Clock | None = None
+        clock: Clock | None = None,
+        plates_available: Callable[[], bool] | None = None
     ):
         self.alert_service = alert_service or AlertService()
         self.clipper = clipper
         self.clock = clock or Clock()
         # Map: (rule_id, track_id) -> dict(event_id, started_at, rule_spec, severity)
         self.active_events: dict[tuple[str, int | None], dict[str, Any]] = {}
+        # Live plate reading: says whether plates can be read now. None when this service has no plate reader.
+        self.plates_available = plates_available
+        self._plate_tracks: dict[tuple[str, int], _PlateTrack] = {}
 
     def handle_decision(
         self,
@@ -65,7 +90,14 @@ class EventService:
             rule_name = decision.evidence.get("rule_name") or (rule_spec.name if rule_spec else "Rule")
             escalated = bool(decision.evidence.get("escalated", False))
 
-            subject_json = json.dumps(decision.subject_snapshot)
+            is_vehicle = decision.track_id is not None and decision.subject_snapshot.get("cls") not in (None, "person")
+            plate_track = None
+            if self.plates_available is not None and is_vehicle:
+                plate_track = self._plate_tracks.setdefault((camera_id, decision.track_id), _PlateTrack())
+            plate = plate_track.result if plate_track else None
+            subject = {**decision.subject_snapshot, **(plate_fields(plate) if plate else {})}
+
+            subject_json = json.dumps(subject)
             evidence_json = json.dumps(decision.evidence)
 
             db_conn.execute(
@@ -73,27 +105,38 @@ class EventService:
                 INSERT INTO events (
                     id, action_id, zone_id, camera_id, severity, kind, status,
                     started_at, ended_at, track_id, subject_json, confidence,
-                    evidence_json, dry_run
-                ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, NULL, ?, ?, ?, ?, ?)
+                    evidence_json, dry_run, plate_key
+                ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, NULL, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     event_id, decision.rule_id, zone_id, camera_id, severity, template,
                     decision.ts_ms, decision.track_id, subject_json, float(decision.confidence),
-                    evidence_json, 1 if dry_run else 0
+                    evidence_json, 1 if dry_run else 0, plate.verdict.text if plate else None
                 )
             )
             db_conn.commit()
 
+            message_args = {
+                "rule_name": rule_name, "camera_name": cam_name, "zone_name": zone_name, "ts_ms": decision.ts_ms,
+                "severity": severity, "escalated": escalated, "is_id_rule": False,
+            }
+
             # Record active state
-            self.active_events[state_key] = {
+            state = {
                 "event_id": event_id,
                 "started_at": decision.ts_ms,
                 "severity": severity,
                 "rule_spec": rule_spec,
                 "rule_name": rule_name,
                 "zone_name": zone_name,
-                "dry_run": dry_run
+                "dry_run": dry_run,
+                "plate": plate,
+                "message_args": message_args,
+                "sidecar_path": None
             }
+            self.active_events[state_key] = state
+            if plate_track:
+                plate_track.events.append(state)
 
             event_row = self.get_event_by_id(db_conn, event_id) or {}
             ws_manager.broadcast_event("event.created", event_row)
@@ -102,14 +145,9 @@ class EventService:
             if not dry_run:
                 ttl_min = rule_spec.response.alert_ttl_min if rule_spec else 240
                 msg = format_rule_alert_message(
-                    rule_name=rule_name,
-                    camera_name=cam_name,
-                    zone_name=zone_name,
-                    ts_ms=decision.ts_ms,
-                    severity=severity,
-                    escalated=escalated,
-                    subject_info=decision.subject_snapshot,
-                    is_id_rule=False
+                    **message_args,
+                    subject_info=subject,
+                    plate_pending=plate_track is not None and plate is None and self.plates_available()
                 )
                 self.alert_service.create_alert(
                     db_conn=db_conn,
@@ -131,7 +169,8 @@ class EventService:
                 return {}
 
             event_id = st["event_id"]
-            subject_json = json.dumps(decision.subject_snapshot)
+            plate = st["plate"]
+            subject_json = json.dumps({**decision.subject_snapshot, **(plate_fields(plate) if plate else {})})
             evidence_json = json.dumps(decision.evidence)
 
             db_conn.execute(
@@ -200,6 +239,9 @@ class EventService:
                             (clip_id, event_id)
                         )
                         db_conn.commit()
+                        st["sidecar_path"] = res.sidecar_path
+                        if st["plate"]:
+                            self._store_plate(st, db_conn)
                     except Exception as e:  # noqa: BLE001
                         logger.error(f"Failed to cut clip for event {event_id}: {e}")
 
@@ -208,6 +250,57 @@ class EventService:
             return event_row
 
         return {}
+
+    def bind_plate(
+        self,
+        camera_id: str,
+        track_id: int,
+        result: PlateResult,
+        gone: bool,
+        db_conn: sqlite3.Connection
+    ) -> None:
+        """Attach the plate of a vehicle to its events, also to those that have already ended.
+
+        `gone` means the vehicle has left and nothing more will come, so its track id may be used again.
+        """
+        key = (camera_id, track_id)
+        track = self._plate_tracks.pop(key, _PlateTrack()) if gone else self._plate_tracks.setdefault(key, _PlateTrack())
+        track.result = result
+        for st in track.events:
+            if st["plate"] == result:
+                continue
+            st["plate"] = result
+            subject = self._store_plate(st, db_conn)
+            if not st["dry_run"]:
+                self.alert_service.update_event_message(
+                    db_conn, st["event_id"], format_rule_alert_message(**st["message_args"], subject_info=subject)
+                )
+            ws_manager.broadcast_event("event.updated", self.get_event_by_id(db_conn, st["event_id"]) or {})
+
+    def _store_plate(self, st: dict[str, Any], db_conn: sqlite3.Connection) -> dict[str, Any]:
+        """Write the plate of one event to the database and, when its clip exists, next to the clip."""
+        result: PlateResult = st["plate"]
+        crop_name = None
+        if st["sidecar_path"]:
+            sidecar = Path(st["sidecar_path"])
+            if result.crop is not None:
+                crop_name = sidecar.name.replace(".meta.json", "_plate.jpg")
+                if not cv2.imwrite(str(sidecar.with_name(crop_name)), result.crop):
+                    logger.error(f"Could not write the plate crop of event {st['event_id']}")
+                    crop_name = None
+            update_sidecar(sidecar, plate_fields(result, crop_name))
+
+        fields = plate_fields(result, crop_name)
+        row = db_conn.execute("SELECT subject_json FROM events WHERE id = ?", (st["event_id"],)).fetchone()
+        if row is None:
+            return fields
+        subject = {**json.loads(row["subject_json"]), **fields}
+        db_conn.execute(
+            "UPDATE events SET subject_json = ?, plate_key = ? WHERE id = ?",
+            (json.dumps(subject), result.verdict.text, st["event_id"])
+        )
+        db_conn.commit()
+        return subject
 
     def get_event_by_id(self, db_conn: sqlite3.Connection, event_id: str) -> dict[str, Any] | None:
         """Fetch event by ID with parsed JSON fields, camera_name and zone_name."""

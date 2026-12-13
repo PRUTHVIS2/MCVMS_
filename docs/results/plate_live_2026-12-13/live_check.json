@@ -1,0 +1,57 @@
+{
+ "date": "2026-12-13",
+ "command": "python scripts/plate_live_check.py --baseline-date 2026-12-12",
+ "clips": 60,
+ "passes": 62,
+ "readable": 50,
+ "matched": 62,
+ "live": {
+  "correct": 29,
+  "wrong": 3,
+  "flagged": 10,
+  "unreadable": 8
+ },
+ "baseline": {
+  "correct": 29,
+  "wrong": 2,
+  "flagged": 11,
+  "unreadable": 8
+ },
+ "changes": {
+  "correct -> flagged": 1,
+  "correct -> wrong": 1,
+  "flagged -> correct": 2
+ },
+ "live_by_category": {
+  "car": {
+   "correct": 27,
+   "flagged": 4,
+   "wrong": 3,
+   "unreadable": 2
+  },
+  "truck": {
+   "correct": 2
+  },
+  "two_wheeler": {
+   "unreadable": 6,
+   "flagged": 6
+  }
+ },
+ "human_unreadable": {
+  "unreadable": 7,
+  "flagged": 5
+ },
+ "passes_with_event": 49,
+ "events_with_same_plate": 47,
+ "plate_delay_s": {
+  "events": 46,
+  "median": 0.0,
+  "max": 2.154
+ },
+ "analysis_fps_median": 19.983484980543956,
+ "analysis_fps_min": 19.951407746176933,
+ "reads": 1536,
+ "queue_drops": 38,
+ "errors": 0,
+ "engine": "awiros"
+}
