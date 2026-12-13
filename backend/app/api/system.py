@@ -15,7 +15,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 import torch
 
-from app.api.dependencies import get_current_user, require_admin, require_incharge
+from app.api.dependencies import require_access
 from app.config import config, storage_policy
 from app.core.clock import Clock
 from app.core.db import get_db
@@ -28,13 +28,13 @@ clock = Clock()
 
 @router.get("/system/health", response_model=dict[str, Any])
 def get_system_health(
-    current_user: Annotated[UserOut, Depends(require_incharge)],
+    current_user: Annotated[UserOut, Depends(require_access("system"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
     """Retrieve runtime system health, camera statuses, disk usage, queue and GPU stats."""
     # 1. Camera statuses
     cam_rows = db.execute("SELECT id, name, status, width, height, fps, enabled FROM cameras").fetchall()
-    cameras = [dict(c) for c in cam_rows]
+    cameras = [dict(c) for c in cam_rows if current_user.sees_camera(c["id"])]
 
     # 2. Disk usage
     data_dir = config.paths.get("data_dir", "data")
@@ -78,8 +78,8 @@ def get_system_health(
     }
 
     # 4. Pipeline queue errors
-    decode_errors = get_decode_errors()
-    dropped_frames = get_dropped_frames()
+    decode_errors = {c: n for c, n in get_decode_errors().items() if current_user.sees_camera(c)}
+    dropped_frames = {c: n for c, n in get_dropped_frames().items() if current_user.sees_camera(c)}
 
     return {
         "status": "ok",
@@ -99,7 +99,7 @@ def get_system_health(
 
 @router.get("/system/config-summary", response_model=dict[str, Any])
 def get_config_summary(
-    current_user: Annotated[UserOut, Depends(require_incharge)]
+    current_user: Annotated[UserOut, Depends(require_access("system"))]
 ):
     """Return sanitized non-secret system configuration summary."""
     return {
@@ -124,13 +124,13 @@ def get_config_summary(
 
 @router.get("/audit", response_model=list[dict[str, Any]])
 def list_audit_logs(
-    current_user: Annotated[UserOut, Depends(require_admin)],
+    current_user: Annotated[UserOut, Depends(require_access("audit"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     action: str | None = Query(None),
     user_id: str | None = Query(None),
     limit: int = Query(100, ge=1, le=500)
 ):
-    """Retrieve audit log entries (permitted for owner, admin)."""
+    """Retrieve audit log entries (permitted for owner, admin, and incharge users who were granted it)."""
     clauses = []
     params = []
     if action:

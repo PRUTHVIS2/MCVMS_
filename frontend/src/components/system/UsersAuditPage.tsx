@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import type { AuditLogEntry, Role, User } from '../../types';
+import type { AuditLogEntry, Camera, Role, User } from '../../types';
 import { api } from '../../services/api';
 import { formatLocalDateTime } from '../../utils/date';
 import { useAuth } from '../../context/AuthContext';
+import { DEFAULT_ACCESS, RESOURCES } from '../../utils/access';
+import { AccessFields, type AccessValue } from './AccessFields';
+
+const NEW_USER_ACCESS: AccessValue = { cameras: [], access: DEFAULT_ACCESS };
 
 export const UsersAuditPage: React.FC = () => {
   const { user: currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'users' | 'audit'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'audit'>(
+    currentUser?.role === 'owner' ? 'users' : 'audit'
+  );
 
   // Users state
   const [users, setUsers] = useState<User[]>([]);
@@ -15,7 +21,15 @@ export const UsersAuditPage: React.FC = () => {
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<Role>('incharge');
+  const [newAccess, setNewAccess] = useState<AccessValue>(NEW_USER_ACCESS);
   const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [cameras, setCameras] = useState<Camera[]>([]);
+
+  // Editing the access of an In-charge user
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editAccess, setEditAccess] = useState<AccessValue>(NEW_USER_ACCESS);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isSavingAccess, setIsSavingAccess] = useState(false);
 
   // Audit state
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
@@ -34,6 +48,14 @@ export const UsersAuditPage: React.FC = () => {
     }
   };
 
+  const fetchCameras = async () => {
+    try {
+      setCameras(await api.listCameras());
+    } catch {
+      // names stay unknown; the ids are shown instead
+    }
+  };
+
   const fetchAuditLogs = async () => {
     setAuditLoading(true);
     try {
@@ -49,6 +71,7 @@ export const UsersAuditPage: React.FC = () => {
   useEffect(() => {
     if (activeTab === 'users' && currentUser?.role === 'owner') {
       fetchUsers();
+      fetchCameras();
     } else if (activeTab === 'audit') {
       fetchAuditLogs();
     }
@@ -63,14 +86,49 @@ export const UsersAuditPage: React.FC = () => {
         username: newUsername.trim(),
         password: newPassword,
         role: newRole,
+        ...(newRole === 'incharge' ? newAccess : {}),
       });
       setIsCreateUserModalOpen(false);
       setNewUsername('');
       setNewPassword('');
+      setNewAccess(NEW_USER_ACCESS);
       fetchUsers();
     } catch (err) {
       setCreateUserError(err instanceof Error ? err.message : 'Failed to create user');
     }
+  };
+
+  const openAccessEditor = (u: User) => {
+    setEditAccess({ cameras: u.cameras, access: u.access ?? [] });
+    setEditError(null);
+    setEditingUser(u);
+  };
+
+  const handleSaveAccess = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setIsSavingAccess(true);
+    setEditError(null);
+    try {
+      const updated = await api.updateUserAccess(editingUser.id, editAccess);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setEditingUser(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to change access');
+    } finally {
+      setIsSavingAccess(false);
+    }
+  };
+
+  const cameraNames = (u: User): string => {
+    if (u.role === 'owner' || u.role === 'admin') return 'All cameras (unrestricted)';
+    if (u.cameras.length === 0) return 'No cameras';
+    return u.cameras.map((id) => cameras.find((c) => c.id === id)?.name ?? id).join(', ');
+  };
+
+  const accessNames = (u: User): string => {
+    if (u.role === 'owner' || u.role === 'admin') return 'Everything for this role';
+    return RESOURCES.filter((r) => u.access?.includes(r.id)).map((r) => r.label).join(', ') || 'Nothing';
   };
 
   const getRoleBadge = (role: Role) => {
@@ -90,17 +148,19 @@ export const UsersAuditPage: React.FC = () => {
       {/* Header with Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-xl shadow-md">
         <div className="flex items-center space-x-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('users')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-              activeTab === 'users'
-                ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
-            }`}
-          >
-            User Management
-          </button>
+          {currentUser?.role === 'owner' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('users')}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'users'
+                  ? 'bg-amber-500 text-slate-950 shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              User Management
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
@@ -140,6 +200,7 @@ export const UsersAuditPage: React.FC = () => {
               <option value="event_ack">event_ack</option>
               <option value="event_false_alarm">event_false_alarm</option>
               <option value="user_created">user_created</option>
+              <option value="user_access_changed">user_access_changed</option>
             </select>
             <button
               type="button"
@@ -172,6 +233,8 @@ export const UsersAuditPage: React.FC = () => {
                     <th scope="col" className="px-5 py-3.5">Status</th>
                     <th scope="col" className="px-5 py-3.5">Created At (IST)</th>
                     <th scope="col" className="px-5 py-3.5">Assigned Cameras</th>
+                    <th scope="col" className="px-5 py-3.5">Can Open</th>
+                    <th scope="col" className="px-5 py-3.5"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60">
@@ -203,7 +266,20 @@ export const UsersAuditPage: React.FC = () => {
                         {formatLocalDateTime(u.created_at)}
                       </td>
                       <td className="px-5 py-3.5 text-slate-400 text-[11px]">
-                        {u.cameras && u.cameras.length > 0 ? u.cameras.join(', ') : 'All cameras (unrestricted)'}
+                        {cameraNames(u)}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-400 text-[11px]">{accessNames(u)}</td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        {u.role === 'incharge' && (
+                          <button
+                            type="button"
+                            onClick={() => openAccessEditor(u)}
+                            aria-label={`Edit access of ${u.username}`}
+                            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded border border-slate-700 text-[11px] font-medium transition-colors"
+                          >
+                            Edit access
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -261,7 +337,7 @@ export const UsersAuditPage: React.FC = () => {
       {/* Create User Modal */}
       {isCreateUserModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full shadow-2xl">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto shadow-2xl">
             <h3 className="text-base font-semibold text-white mb-2">Create New User</h3>
             {createUserError && (
               <div className="mb-3 p-2.5 bg-red-950 border border-red-800 rounded text-xs text-red-200">
@@ -303,6 +379,7 @@ export const UsersAuditPage: React.FC = () => {
                   <option value="owner">Owner (Complete Administrative Control)</option>
                 </select>
               </div>
+              {newRole === 'incharge' && <AccessFields cameras={cameras} value={newAccess} onChange={setNewAccess} />}
               <div className="flex justify-end space-x-2 pt-2">
                 <button
                   type="button"
@@ -316,6 +393,44 @@ export const UsersAuditPage: React.FC = () => {
                   className="px-3.5 py-1.5 font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg"
                 >
                   Create User
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Access Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-labelledby="edit-access-title"
+            className="bg-slate-900 border border-slate-800 rounded-xl p-6 max-w-md w-full max-h-full overflow-y-auto shadow-2xl"
+          >
+            <h3 id="edit-access-title" className="text-base font-semibold text-white mb-2">
+              Access of {editingUser.username}
+            </h3>
+            {editError && (
+              <div className="mb-3 p-2.5 bg-red-950 border border-red-800 rounded text-xs text-red-200">{editError}</div>
+            )}
+            <form onSubmit={handleSaveAccess} className="space-y-4 text-xs">
+              <AccessFields cameras={cameras} value={editAccess} onChange={setEditAccess} />
+              <p className="text-slate-500">Changes apply at once, also when this user is signed in.</p>
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="px-3.5 py-1.5 text-slate-400 hover:text-white rounded-lg bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAccess}
+                  className="px-3.5 py-1.5 font-semibold text-slate-950 bg-amber-500 hover:bg-amber-400 rounded-lg disabled:opacity-50"
+                >
+                  Save access
                 </button>
               </div>
             </form>

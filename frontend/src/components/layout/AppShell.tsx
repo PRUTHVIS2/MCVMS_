@@ -7,7 +7,8 @@ import { SetupPage } from '../setup/SetupPage';
 import { SystemPage } from '../system/SystemPage';
 import { UsersAuditPage } from '../system/UsersAuditPage';
 import { LiveWall } from '../wall/LiveWall';
-import type { Role } from '../../types';
+import { canAccess } from '../../utils/access';
+import type { Resource, Role } from '../../types';
 
 type PageId =
   | 'wall'
@@ -24,6 +25,7 @@ interface NavItem {
   id: PageId;
   label: string;
   allowedRoles: Role[];
+  resource?: Resource;
   stepBadge?: string;
   icon: (props: { className?: string }) => React.JSX.Element;
 }
@@ -31,6 +33,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     id: 'wall',
+    resource: 'live',
     label: 'Live Wall',
     allowedRoles: ['owner', 'admin', 'incharge'],
     icon: (props) => (
@@ -41,6 +44,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'events',
+    resource: 'events',
     label: 'Events & Clips',
     allowedRoles: ['owner', 'admin', 'incharge'],
     icon: (props) => (
@@ -52,6 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'alerts',
+    resource: 'alerts',
     label: 'Alerts',
     allowedRoles: ['owner', 'admin', 'incharge'],
     icon: (props) => (
@@ -73,6 +78,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'system',
+    resource: 'system',
     label: 'System Health',
     allowedRoles: ['owner', 'admin', 'incharge'],
     icon: (props) => (
@@ -83,8 +89,9 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'users',
+    resource: 'audit',
     label: 'Users & Audit',
-    allowedRoles: ['owner'],
+    allowedRoles: ['owner', 'admin', 'incharge'],
     icon: (props) => (
       <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -95,7 +102,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export const AppShell: React.FC = () => {
   const { user, logout } = useAuth();
-  const [activePage, setActivePage] = useState<PageId>('wall');
+  const [selectedPage, setActivePage] = useState<PageId>('wall');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const getRoleBadge = (role: Role) => {
@@ -112,8 +119,10 @@ export const AppShell: React.FC = () => {
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (!user) return false;
-    return item.allowedRoles.includes(user.role);
+    return item.allowedRoles.includes(user.role) && (!item.resource || canAccess(user, item.resource));
   });
+  // The first page the user may open, when the selected one is not allowed
+  const activePage = visibleNavItems.some((item) => item.id === selectedPage) ? selectedPage : visibleNavItems[0]?.id;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col antialiased selection:bg-amber-500 selection:text-slate-950">
@@ -151,9 +160,12 @@ export const AppShell: React.FC = () => {
 
         {/* Right: Alert Bell + User profile + Logout */}
         <div className="flex items-center space-x-4">
-          <AlertBell />
-
-          <div className="h-5 w-[1px] bg-slate-800"></div>
+          {canAccess(user, 'alerts') && (
+            <>
+              <AlertBell />
+              <div className="h-5 w-[1px] bg-slate-800"></div>
+            </>
+          )}
 
           {user && (
             <div className="flex items-center space-x-3">
@@ -212,7 +224,7 @@ export const AppShell: React.FC = () => {
                 >
                   <div className="flex items-center space-x-3">
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
+                    <span>{item.id === 'users' && user?.role !== 'owner' ? 'Audit Log' : item.label}</span>
                   </div>
 
                   {item.stepBadge && !isActive && (
@@ -234,6 +246,11 @@ export const AppShell: React.FC = () => {
 
         {/* Content Area */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6 bg-slate-950">
+          {!activePage && (
+            <p className="p-12 text-center text-sm text-slate-400">
+              This account has no access yet. Ask the owner to assign cameras and pages.
+            </p>
+          )}
           {activePage === 'wall' && <LiveWall />}
           {activePage === 'events' && <EventsPage />}
           {activePage === 'alerts' && <AlertsPage />}
@@ -241,7 +258,8 @@ export const AppShell: React.FC = () => {
           {activePage === 'system' && <SystemPage />}
           {activePage === 'users' && <UsersAuditPage />}
 
-          {activePage !== 'wall' &&
+          {activePage &&
+            activePage !== 'wall' &&
             activePage !== 'events' &&
             activePage !== 'alerts' &&
             activePage !== 'setup' &&

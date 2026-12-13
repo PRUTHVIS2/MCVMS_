@@ -1,21 +1,22 @@
 """Events API endpoints.
 
 docs/08_API_AND_UI.md section 1, 2:
-- GET /events (filters: camera, zone, action, severity, status, date range, vehicle)
+- GET /events (filters: camera, zone, action, severity, status, date range, vehicle, part of a plate)
 - GET /events/{id}
+- GET /events/{id}/plate-crop
 - POST /events/{id}/ack (owner, admin, incharge)
 - POST /events/{id}/false-alarm (owner, admin only; incharge forbidden; requires reason)
 """
 
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import get_current_user, require_admin, require_incharge
+from app.api.dependencies import require_access, require_admin
 from app.core.clock import Clock
 from app.core.db import get_db
 from app.models.user import UserOut
@@ -32,7 +33,7 @@ class FalseAlarmRequest(BaseModel):
 
 @router.get("", response_model=list[dict[str, Any]])
 def list_events(
-    current_user: Annotated[UserOut, Depends(get_current_user)],
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     camera_id: str | None = Query(None),
     zone_id: str | None = Query(None),
@@ -42,20 +43,13 @@ def list_events(
     from_ts: int | None = Query(None),
     to_ts: int | None = Query(None),
     vehicle_id: int | None = Query(None),
+    plate: str | None = Query(None, max_length=32, description="Any part of a plate; case, spaces and hyphens ignored"),
     limit: int = Query(50, ge=1, le=200)
 ):
     """List recorded events with optional filters."""
-    # Scope in-charge users to their assigned cameras if specified
-    effective_camera_id = camera_id
-    if current_user.role == "incharge" and current_user.cameras:
-        if camera_id and camera_id not in current_user.cameras:
-            return []
-        elif not camera_id and len(current_user.cameras) == 1:
-            effective_camera_id = current_user.cameras[0]
-
     return event_service.get_events(
         db_conn=db,
-        camera_id=effective_camera_id,
+        camera_id=camera_id,
         zone_id=zone_id,
         action_id=action_id,
         severity=severity,
@@ -63,14 +57,16 @@ def list_events(
         from_ts=from_ts,
         to_ts=to_ts,
         vehicle_id=vehicle_id,
-        limit=limit
+        limit=limit,
+        plate=plate,
+        camera_ids=current_user.camera_scope
     )
 
 
 @router.get("/{event_id}", response_model=dict[str, Any])
 def get_event(
     event_id: str,
-    current_user: Annotated[UserOut, Depends(get_current_user)],
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
     """Retrieve event details by ID."""
@@ -78,7 +74,7 @@ def get_event(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
 
-    if current_user.role == "incharge" and current_user.cameras and event["camera_id"] not in current_user.cameras:
+    if not current_user.sees_camera(event["camera_id"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
 
     return event
@@ -87,10 +83,11 @@ def get_event(
 @router.post("/{event_id}/ack", response_model=dict[str, Any])
 def acknowledge_event(
     event_id: str,
-    current_user: Annotated[UserOut, Depends(require_incharge)],
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
-    """Acknowledge an open event. Permitted for owner, admin, incharge."""
+    """Acknowledge an open event. Permitted for owner, admin, and incharge on an assigned camera."""
+    get_event(event_id, current_user, db)
     try:
         now_ms = clock.now_ms()
         return event_service.acknowledge_event(event_id, current_user.id, now_ms, db)
@@ -180,7 +177,7 @@ def _stream_video_range(file_path: Path, range_header: str | None) -> StreamingR
 def get_event_clip(
     event_id: str,
     request: Request,
-    current_user: Annotated[UserOut, Depends(get_current_user)],
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
     """Stream event clip MP4 with HTTP 206 range request support."""
@@ -188,7 +185,7 @@ def get_event_clip(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
 
-    if current_user.role == "incharge" and current_user.cameras and event["camera_id"] not in current_user.cameras:
+    if not current_user.sees_camera(event["camera_id"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
 
     clip_id = event.get("clip_id")
@@ -215,7 +212,7 @@ def get_event_clip(
 def get_event_keyframe(
     event_id: str,
     label: str,
-    current_user: Annotated[UserOut, Depends(get_current_user)],
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
     """Retrieve keyframe image (first, anchor, last) for an event clip."""
@@ -223,7 +220,7 @@ def get_event_keyframe(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
 
-    if current_user.role == "incharge" and current_user.cameras and event["camera_id"] not in current_user.cameras:
+    if not current_user.sees_camera(event["camera_id"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
 
     clip_id = event.get("clip_id")
@@ -249,3 +246,21 @@ def get_event_keyframe(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Keyframe image not found")
 
     return FileResponse(target_img, media_type="image/jpeg")
+
+
+@router.get("/{event_id}/plate-crop")
+def get_event_plate_crop(
+    event_id: str,
+    current_user: Annotated[UserOut, Depends(require_access("events"))],
+    db: Annotated[sqlite3.Connection, Depends(get_db)]
+) -> FileResponse:
+    """Retrieve the plate image saved next to the event clip."""
+    event = get_event(event_id, current_user, db)
+    name = event["subject"].get("plate_crop")
+    clip = db.execute("SELECT path FROM clips WHERE id = ?", (event.get("clip_id"),)).fetchone()
+    if not name or not clip or not clip["path"]:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event has no plate image")
+    image = Path(clip["path"]).parent / Path(name).name  # only the file name counts, so no path can lead elsewhere
+    if not image.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plate image not found")
+    return FileResponse(image, media_type="image/jpeg")

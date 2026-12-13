@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.api.dependencies import get_current_user, require_admin, require_incharge
+from app.api.dependencies import require_access, require_admin
 from app.core.clock import Clock
 from app.core.db import get_db
 from app.models.user import UserOut
@@ -29,7 +29,7 @@ class DismissAlertRequest(BaseModel):
 
 @router.get("", response_model=list[dict[str, Any]])
 def list_alerts(
-    current_user: Annotated[UserOut, Depends(get_current_user)],
+    current_user: Annotated[UserOut, Depends(require_access("alerts"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     status_filter: str | None = Query(None, alias="status"),
     level: str | None = Query(None),
@@ -48,17 +48,21 @@ def list_alerts(
         level=level,
         kind=kind,
         camera_id=camera_id,
-        limit=limit
+        limit=limit,
+        viewer=current_user
     )
 
 
 @router.post("/{alert_id}/ack", response_model=dict[str, Any])
 def acknowledge_alert(
     alert_id: str,
-    current_user: Annotated[UserOut, Depends(require_incharge)],
+    current_user: Annotated[UserOut, Depends(require_access("alerts"))],
     db: Annotated[sqlite3.Connection, Depends(get_db)]
 ):
-    """Acknowledge an open alert. Permitted for owner, admin, incharge."""
+    """Acknowledge an open alert. Permitted for owner, admin, and incharge on an assigned camera."""
+    alert = alert_service.get_alert_by_id(db, alert_id)
+    if alert and not current_user.sees_alert(alert):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
     try:
         now_ms = clock.now_ms()
         return alert_service.acknowledge_alert(alert_id, current_user.id, now_ms, db)

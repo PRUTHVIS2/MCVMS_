@@ -35,6 +35,11 @@ def clean(text: str, confs: Sequence[float]) -> tuple[str, tuple[float, ...]]:
     return "".join(c for c, _ in kept), tuple(p for _, p in kept)
 
 
+def search_key(query: str) -> str:
+    """Turn what a user typed into the form of `events.plate_key`: upper-case A-Z0-9 only."""
+    return "".join(c for c in query.upper() if c.isascii() and c.isalnum())
+
+
 def is_valid(text: str, formats: Sequence[str]) -> bool:
     """True when the whole text fits one of the plate layouts."""
     return any(re.fullmatch(f, text) for f in formats)

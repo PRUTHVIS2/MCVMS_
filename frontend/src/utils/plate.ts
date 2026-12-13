@@ -1,0 +1,31 @@
+export interface PlateInfo {
+  text: string | null;
+  /** 'ok' or 'flagged' when there is a text, otherwise 'unreadable'. */
+  status: 'ok' | 'flagged' | 'unreadable';
+  confidence: number | null;
+  hasCrop: boolean;
+}
+
+const PLATE_FIELDS = new Set(['plate', 'plate_confidence', 'plate_status', 'plate_crop']);
+
+/** Plate of an event subject, or null when no plate reading took place (person events, plate not read yet). */
+export function getPlateInfo(subject?: Record<string, any> | null): PlateInfo | null {
+  if (!subject || (!subject.plate && !subject.plate_status)) return null;
+  const text = subject.plate ? String(subject.plate) : null;
+  return {
+    text,
+    status: !text ? 'unreadable' : subject.plate_status === 'flagged' ? 'flagged' : 'ok',
+    confidence: typeof subject.plate_confidence === 'number' ? subject.plate_confidence : null,
+    hasCrop: Boolean(subject.plate_crop),
+  };
+}
+
+/** Subject fields without the plate, which has its own column and its own card. */
+export function getSubjectEntries(subject?: Record<string, any> | null): [string, unknown][] {
+  return Object.entries(subject ?? {}).flatMap(([key, value]): [string, unknown][] => {
+    if (PLATE_FIELDS.has(key)) return [];
+    if (key !== 'attributes' || !value || typeof value !== 'object') return [[key, value]];
+    const { plate: _plate, ...others } = value as Record<string, unknown>;
+    return Object.keys(others).length > 0 ? [[key, others]] : [];
+  });
+}

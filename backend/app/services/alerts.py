@@ -19,6 +19,7 @@ import ulid
 
 from app.api.ws import manager as ws_manager
 from app.config import config
+from app.models.user import UserOut
 from app.services.notifier import EmailNotifier, MultiNotifier, Notifier, TelegramNotifier
 
 logger = logging.getLogger(__name__)
@@ -258,11 +259,22 @@ class AlertService:
         level: str | None = None,
         kind: str | None = None,
         camera_id: str | None = None,
-        limit: int = 50
+        limit: int = 50,
+        viewer: UserOut | None = None
     ) -> list[dict[str, Any]]:
-        """Query alerts with filtering."""
+        """Query alerts with filtering. `viewer` limits them to what `UserOut.sees_alert` allows."""
         clauses = []
         params = []
+        if viewer is not None and viewer.restricted:
+            marks = ",".join("?" * len(viewer.cameras))
+            visible = [
+                f"(target_type = 'camera' AND target_id IN ({marks}))",
+                f"event_id IN (SELECT id FROM events WHERE camera_id IN ({marks}))",
+            ]
+            if viewer.cameras and viewer.can("system"):
+                visible.append("(target_type != 'camera' AND event_id IS NULL AND kind != 'rule')")
+            clauses.append(f"({' OR '.join(visible)})")
+            params.extend([*viewer.cameras, *viewer.cameras])
         if status:
             clauses.append("status = ?")
             params.append(status)

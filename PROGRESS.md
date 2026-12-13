@@ -39,8 +39,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | 10   | Frontend: setup wizard (milestone A)                 | PASSED             | 2026-11-04 | 1        | Setup wizard per docs/08 s4: features, polygon/line canvas, normal/special gating, rule builder with live sentence, dry run with timeline markers, zones/rules manager, calendar exemptions |
 | 11   | People rules                                         | PASSED             | 2026-12-12 | 1        | Person presets (person_in_zone, person_dwell, person_count, person_line) & min_box_px; scope cleanup (removed person_no_id/unregistered_vehicle & id_state/registry attrs); plate-free person alerts; 6 synthetic + 2 real run_rules PASS; live cam03 walkthrough & AuthContext login-error fix |
 | 12   | Plate OCR baseline (DECISION GATE)                   | APPROVED           | 2026-12-12 | 1        | Code, tests and baseline report done (172 tests pass); gate decided 2026-12-13: Awiros, continue |
-| 13   | Live plate reading                                   | PASSED             | 2026-12-13 | 1        | 198 backend and 95 frontend tests pass; real-time check on 60 labelled clips matches Step 12 (29 of 50 correct). Waiting for the human checkpoint and approval |
-| 14   | Plate in the UI and search (milestone B)             | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 13   | Live plate reading                                   | APPROVED           | 2026-12-13 | 1        | 198 backend and 95 frontend tests pass; real-time check on 60 labelled clips matches Step 12 (29 of 50 correct) |
+| 14   | Plate in the UI and search (milestone B)             | PASSED             | 2026-12-13 | 1        | Plate column, plate card, partial plate search, camera scoping; 226 backend, 105 vitest and 12 Playwright tests pass. Waiting for the human checkpoint and approval |
 | 15   | System health, benchmarks, retention                 | NOT_STARTED        |            |          |                                                                                                                                                                                             |
 | 16   | Hardening, demo, handover                            | NOT_STARTED        |            |          |                                                                                                                                                                                             |
 ## Human checkpoint log (human fills)
@@ -1754,7 +1754,7 @@ cd backend; .venv\Scripts\python.exe -m app.tools.plate_probe --clip <clip.mp4> 
   - **Cameras:** none is moved. The human suggested cropping to the vehicle box; the pipeline and this baseline already do that at full resolution, so it brings no further gain.
 
 ### Step 13: Live plate reading
-- **Status:** PASSED by the agent's tests and the real-time check (section 5). NOT approved: the human checkpoint (section 6) is open.
+- **Status:** APPROVED (human, 2026-12-13), after the agent's tests and the real-time check (section 5).
 - **Date:** 2026-12-13
 - **1. What was built:**
   Plates are read live for vehicles in (or, for line rules, near) a zone with an armed vehicle rule. One background worker with a bounded queue reads crops from the full-resolution frame and votes over the frames of a vehicle. The plate goes to the event, the alert text, the clip sidecar (with the best plate crop next to the clip) and a search index, also when it is only known after the event has ended. If weights or OCR are missing, plates are off, the System page says why, and everything else works.
@@ -1852,3 +1852,162 @@ backend\.venv\Scripts\python.exe scripts\plate_live_check.py --baseline-date 202
   - **Found, not changed (outside this step):** in live mode nothing sets `category`, `heavy` or `colour`, so rules with those conditions, such as the heavy-vehicle preset, cannot fire on a real camera; they work only in `run_rules` and the synthetic tests.
 - **6. The human checkpoint (copy from PLAN.md):**
   > loop a vehicle clip with a visible plate through a zone with a vehicle rule: the event and the alert show the plate and the clip sidecar contains it; a clip with an unreadable plate shows "plate unreadable".
+
+### Step 14: Plate in the UI and search (MILESTONE B)
+- **Status:** PASSED by the agent's tests. NOT approved: the human checkpoint (section 6) is open.
+- **Date:** 2026-12-13
+- **1. What was built:**
+  The events list has a plate column (plate, plate marked "not readable", "Unreadable", or a dash when there is none) and a search box that finds any part of a plate. The event drawer shows the plate image, the text, the reading confidence and a request to verify. Search runs on the server with the trigram index and combines with the camera, severity, status and date filters.
+- **2. Files added/changed:**
+  - New: `backend/app/core/access_log.py`, `backend/tests/test_plate_search.py`, `frontend/src/utils/plate.ts`, `frontend/src/utils/plate.test.ts`, `frontend/e2e/plate-search.spec.ts`, `frontend/e2e/fixtures/clip.webm` (synthetic test pattern)
+  - Changed: `backend/app/api/events.py`, `backend/app/services/events.py`, `backend/app/plates/normalise.py` (`search_key`), `backend/app/main.py`, `frontend/src/components/events/EventsPage.tsx`, `EventDetailDrawer.tsx`, `EventsPage.test.tsx`, `frontend/src/services/api.ts`, `frontend/src/utils/date.ts`
+- **3. Real test output** (`cd backend; .venv\Scripts\python.exe -m pytest -v`, last 60 lines; frontend: `npx vitest run` 18 files, 105 tests passed; `npx tsc -b` clean; `npx playwright test` 12 passed):
+```text
+tests/test_run_rules_synthetic.py::test_synthetic_count_threshold PASSED [ 83%]
+tests/test_run_rules_synthetic.py::test_synthetic_schedule_boundary PASSED [ 83%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_enters_zone PASSED [ 84%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_dwell PASSED    [ 84%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_count PASSED    [ 84%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_line_crossing PASSED [ 85%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_schedule_boundary PASSED [ 85%]
+tests/test_run_rules_synthetic.py::test_synthetic_person_negative PASSED [ 86%]
+tests/test_sources.py::test_file_timesource PASSED                       [ 86%]
+tests/test_sources.py::test_file_source_timestamps PASSED                [ 87%]
+tests/test_sources.py::test_rtsp_frozen_stream_and_reconnect PASSED      [ 87%]
+tests/test_stream_info_and_ws.py::test_stream_info_endpoint PASSED       [ 88%]
+tests/test_stream_info_and_ws.py::test_stream_info_incharge_permission PASSED [ 88%]
+tests/test_stream_info_and_ws.py::test_websocket_subscribe PASSED        [ 88%]
+tests/test_stream_info_and_ws.py::test_rtsp_source_low_latency_env PASSED [ 89%]
+tests/test_system_and_events_api.py::test_system_health_endpoint PASSED  [ 89%]
+tests/test_system_and_events_api.py::test_system_config_summary PASSED   [ 90%]
+tests/test_system_and_events_api.py::test_audit_logs_endpoint PASSED     [ 90%]
+tests/test_system_and_events_api.py::test_event_clip_range_request PASSED [ 91%]
+tests/test_system_and_events_api.py::test_event_keyframes_endpoint PASSED [ 91%]
+tests/test_vision.py::test_crop_full_res PASSED                          [ 92%]
+tests/test_vision.py::test_scripted_detector_analyzer PASSED             [ 92%]
+tests/test_vision.py::test_class_map_filters PASSED                      [ 92%]
+tests/test_vision.py::test_analyzer_slow_consumer PASSED                 [ 93%]
+tests/test_vision.py::test_class_map_stub PASSED                         [ 93%]
+tests/test_zone_rule_api.py::test_zone_geometry_validation PASSED        [ 94%]
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection PASSED    [ 94%]
+tests/test_zone_rule_api.py::test_zone_downgrade_conflict PASSED         [ 95%]
+tests/test_zone_rule_api.py::test_action_spec_validation_rules PASSED    [ 95%]
+tests/test_zone_rule_api.py::test_rule_templates_and_presets PASSED      [ 96%]
+tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api PASSED [ 96%]
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability PASSED [ 96%]
+tests/test_zone_rule_api.py::test_calendar_exemptions_crud PASSED        [ 97%]
+tests/test_zone_rule_api.py::test_incharge_forbidden_on_zones_actions_calendar PASSED [ 97%]
+tests/test_zone_rule_api.py::test_audit_logging_for_zones_and_actions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_delete_action_with_referencing_events_and_exemptions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_hot_reload_into_active_runtime PASSED  [ 99%]
+tests/test_zone_rule_api.py::test_dry_run_action PASSED                  [ 99%]
+tests/test_zone_rule_api.py::test_measure_latency_tool PASSED            [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_auth.py::test_login_success
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\passlib\handlers\argon2.py:716: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+    _argon2_cffi.__version__, max_version)
+
+tests/test_zone_rule_api.py::test_zone_geometry_validation
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection
+tests/test_zone_rule_api.py::test_action_spec_validation_rules
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\telemetry\_api.py:240: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 226 passed, 8 warnings in 45.12s =======================
+```
+- **4. Exact commands for the human to run and check:**
+```powershell
+# The backend must be restarted once to load the new code (Ctrl+C in its terminal first). From backend/:
+.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+# frontend/:  npm run dev     then open http://localhost:5173, Events & Clips
+```
+- **5. Decisions, deviations, limitations:**
+  - **Also tried on real data:** the new code ran on a separate port with a copy of the app database. A partial search with other case and an added space found the event, its plate image loaded, its clip played, and an unknown plate gave "No clips with that plate".
+  - **No migration:** the index from Step 13 was enough. Searches of one or two characters cannot use a trigram index and take a plain comparison instead.
+  - **Camera scoping fixed:** an In-charge user with two or more cameras got the events of all cameras when no camera was selected. An In-charge user with no camera assigned still sees all cameras, as docs/03 says.
+  - **Log redaction:** the web server logs full addresses, which would have put searched plates into the log. `plate=` and `token=` values are now replaced by `***`.
+  - **Dates are filtered on the server too.** Before, the page only filtered the newest 100 events. At most 100 events are still shown; class and time of day are still filtered in the browser.
+  - **Existing test changed:** the drawer test in `EventsPage.test.tsx` looked for the plate anywhere on the page. The plate is now also in the list, so the test looks inside the drawer.
+  - **Flagged plates can be found by search;** their text can be wrong or incomplete, so a search for the true plate can miss them.
+  - **Security gap found here, fixed afterwards:** live updates without login and unscoped alerts, see "Secure live updates and user access" below.
+- **6. The human checkpoint (copy from PLAN.md):**
+  > with events for at least three different plates, search a partial plate and see only the matching event and clip; show a person rule and a plate event side by side on the events page.
+
+### Extra task (asked for by the human, not in PLAN.md): Secure live updates and user access
+- **Status:** PASSED by the agent's tests. NOT approved: the human check (section 6) is open.
+- **Date:** 2026-12-13
+- **1. What was built:**
+  Live updates need a valid login, and every event, alert, camera status and live box goes only to users who may see that camera. The owner chooses the cameras and pages (live video, events and clips, alerts, system health, audit log) of an In-charge user when creating the account, and can change them later with "Edit access". Changes apply at once; an open page of that user reloads by itself.
+- **2. Files added/changed** (also `backend/app/core/security.py`, `config/app.yaml`):
+  - New: `backend/migrations/003_user_access.sql`, `backend/tests/test_access.py`, `frontend/src/utils/access.ts`, `frontend/src/components/system/AccessFields.tsx`, `frontend/src/components/system/UsersAccess.test.tsx`
+  - Backend: `models/user.py` (the access rules), `api/dependencies.py`, `api/users.py`, `api/ws.py`, `api/events.py`, `api/alerts.py`, `api/cameras.py`, `api/zones.py`, `api/system.py`, `services/alerts.py`
+  - Frontend: `UsersAuditPage.tsx`, `AppShell.tsx`, `services/api.ts`, `services/websocket.ts`, `types/index.ts`
+- **3. Real test output** (`cd backend; .venv\Scripts\python.exe -m pytest -v`, last 45 lines; frontend: `npx vitest run` 19 files, 113 tests passed; `npx tsc -b` clean; `npx playwright test` 12 passed):
+```text
+tests/test_system_and_events_api.py::test_system_health_endpoint PASSED  [ 91%]
+tests/test_system_and_events_api.py::test_system_config_summary PASSED   [ 92%]
+tests/test_system_and_events_api.py::test_audit_logs_endpoint PASSED     [ 92%]
+tests/test_system_and_events_api.py::test_event_clip_range_request PASSED [ 92%]
+tests/test_system_and_events_api.py::test_event_keyframes_endpoint PASSED [ 93%]
+tests/test_vision.py::test_crop_full_res PASSED                          [ 93%]
+tests/test_vision.py::test_scripted_detector_analyzer PASSED             [ 93%]
+tests/test_vision.py::test_class_map_filters PASSED                      [ 94%]
+tests/test_vision.py::test_analyzer_slow_consumer PASSED                 [ 94%]
+tests/test_vision.py::test_class_map_stub PASSED                         [ 94%]
+tests/test_zone_rule_api.py::test_zone_geometry_validation PASSED        [ 95%]
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection PASSED    [ 95%]
+tests/test_zone_rule_api.py::test_zone_downgrade_conflict PASSED         [ 96%]
+tests/test_zone_rule_api.py::test_action_spec_validation_rules PASSED    [ 96%]
+tests/test_zone_rule_api.py::test_rule_templates_and_presets PASSED      [ 96%]
+tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api PASSED [ 97%]
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability PASSED [ 97%]
+tests/test_zone_rule_api.py::test_calendar_exemptions_crud PASSED        [ 97%]
+tests/test_zone_rule_api.py::test_incharge_forbidden_on_zones_actions_calendar PASSED [ 98%]
+tests/test_zone_rule_api.py::test_audit_logging_for_zones_and_actions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_delete_action_with_referencing_events_and_exemptions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_hot_reload_into_active_runtime PASSED  [ 99%]
+tests/test_zone_rule_api.py::test_dry_run_action PASSED                  [ 99%]
+tests/test_zone_rule_api.py::test_measure_latency_tool PASSED            [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_access.py::test_alerts_and_events_follow_the_cameras[owner-expected0]
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\passlib\handlers\argon2.py:716: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+    _argon2_cffi.__version__, max_version)
+
+tests/test_zone_rule_api.py::test_zone_geometry_validation
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection
+tests/test_zone_rule_api.py::test_action_spec_validation_rules
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\telemetry\_api.py:240: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 277 passed, 8 warnings in 46.66s =======================
+```
+- **4. Exact commands for the human to run and check:** restart the backend (it applies migration 003), then open http://localhost:5173, Users & Audit.
+- **5. Decisions, deviations, limitations:**
+  - **No cameras means no access** (human, 2026-12-13): an In-charge user without cameras sees no video, events or alerts. docs/03 says "empty for an incharge = all cameras"; that line is now out of date.
+  - **Audit log for In-charge users** goes beyond the table in docs/08, as the human asked. It is off by default and shows the actions of all users, because audit entries do not belong to a camera.
+  - **Existing accounts** keep live video, events, alerts and system health. Disk alerts are shown to In-charge users with at least one camera and access to system health.
+  - **Admins** can now open the audit log page too; docs/08 already allowed it, but the menu hid it.
+  - **Existing tests changed with the human's permission:** `test_websocket_subscribe` now logs in; the in-charge user of `test_events_and_alerts.py` is assigned `cam01`. All their checks are unchanged.
+  - **Tried for real:** two browsers on a copy of the app database. A new In-charge without cameras saw 0 events; after the owner's edit the open page changed by itself and showed only cam01. Migration 003 on the copy: 1002 events, 2 users and 121 alerts before and after, integrity ok.
+  - **Signing key:** login tokens were signed with the key in `config/app.yaml`, which is in the repository, so anyone with the file could have made an owner login. The key now comes from `JWT_SECRET` in `.env`; a missing, short or public value is refused and replaced by a random key for that run. The `.env` on this PC still holds the public value, so logins end at each restart until it is changed.
+  - **Not fixed:** the key that encrypts camera addresses in the database (`fernet_key`) is in `config/app.yaml` too. It only matters to someone who also has the database file; changing it means encrypting the stored addresses again.
+  - **Limitation:** MediaMTX serves the video itself on ports 8554, 8888 and 8889 without a login. Someone who can reach those ports and knows a camera name can watch it without the app. This needs MediaMTX authentication or a firewall before real use.
+- **6. The human check:** create an In-charge user with one camera, sign in as that user in a private window, and confirm that only that camera's video, events and alerts appear; change the access and watch the page update.

@@ -13,6 +13,7 @@ import type {
   SampleClip,
   StreamInfo,
   SystemHealth,
+  Resource,
   User,
   Zone,
   ZoneKind,
@@ -335,6 +336,7 @@ class ApiClient {
     status?: string;
     from_ts?: number;
     to_ts?: number;
+    plate?: string;
     limit?: number;
   }): Promise<EventItem[]> {
     const params = new URLSearchParams();
@@ -343,6 +345,7 @@ class ApiClient {
     if (filters?.status) params.append('status', filters.status);
     if (filters?.from_ts != null) params.append('from_ts', String(filters.from_ts));
     if (filters?.to_ts != null) params.append('to_ts', String(filters.to_ts));
+    if (filters?.plate) params.append('plate', filters.plate);
     if (filters?.limit) params.append('limit', String(filters.limit));
     const qs = params.toString() ? `?${params.toString()}` : '';
     return this.request<EventItem[]>(`/events${qs}`);
@@ -373,6 +376,11 @@ class ApiClient {
     return `${this.baseUrl}/events/${eventId}/keyframes/${label}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   }
 
+  public getEventPlateCropUrl(eventId: string): string {
+    const token = this.getToken();
+    return `${this.baseUrl}/events/${eventId}/plate-crop${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  }
+
   // System & Health
   public async getSystemHealth(): Promise<SystemHealth> {
     return this.request<SystemHealth>('/system/health');
@@ -395,10 +403,23 @@ class ApiClient {
     return this.request<User[]>('/users');
   }
 
-  public async createUser(user: { username: string; password: string; role: string }): Promise<User> {
+  public async createUser(user: {
+    username: string;
+    password: string;
+    role: string;
+    cameras?: string[];
+    access?: Resource[];
+  }): Promise<User> {
     return this.request<User>('/users', {
       method: 'POST',
       body: JSON.stringify(user),
+    });
+  }
+
+  public async updateUserAccess(userId: string, access: { cameras: string[]; access: Resource[] }): Promise<User> {
+    return this.request<User>(`/users/${userId}/access`, {
+      method: 'PATCH',
+      body: JSON.stringify(access),
     });
   }
 }

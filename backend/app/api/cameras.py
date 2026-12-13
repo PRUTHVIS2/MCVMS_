@@ -8,7 +8,7 @@ import ulid
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from app.api.dependencies import require_admin, require_incharge
+from app.api.dependencies import require_access, require_admin, require_incharge
 from app.core.audit import log_audit
 from app.core.clock import Clock
 from app.core.db import get_db
@@ -60,9 +60,7 @@ def list_cameras(
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     current_user: Annotated[UserOut, Depends(require_incharge)]
 ):
-    if current_user.role == "incharge":
-        if not current_user.cameras:
-            return []
+    if current_user.restricted:
         placeholders = ",".join("?" * len(current_user.cameras))
         rows = db.execute(f"SELECT * FROM cameras WHERE id IN ({placeholders})", current_user.cameras).fetchall()
     else:
@@ -87,7 +85,7 @@ def get_camera(
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     current_user: Annotated[UserOut, Depends(require_incharge)]
 ):
-    if current_user.role == "incharge" and cam_id not in current_user.cameras:
+    if not current_user.sees_camera(cam_id):
         raise HTTPException(status_code=403, detail="Camera access forbidden")
     row = db.execute("SELECT * FROM cameras WHERE id = ?", (cam_id,)).fetchone()
     if not row:
@@ -109,9 +107,9 @@ def get_camera(
 def get_stream_info(
     cam_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    current_user: Annotated[UserOut, Depends(require_incharge)]
+    current_user: Annotated[UserOut, Depends(require_access("live"))]
 ):
-    if current_user.role == "incharge" and cam_id not in current_user.cameras:
+    if not current_user.sees_camera(cam_id):
         raise HTTPException(status_code=403, detail="Camera access forbidden")
     row = db.execute("SELECT * FROM cameras WHERE id = ?", (cam_id,)).fetchone()
     if not row:
@@ -317,9 +315,9 @@ def test_camera(
 def get_snapshot(
     cam_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    current_user: Annotated[UserOut, Depends(require_incharge)]
+    current_user: Annotated[UserOut, Depends(require_access("live"))]
 ):
-    if current_user.role == "incharge" and cam_id not in current_user.cameras:
+    if not current_user.sees_camera(cam_id):
         raise HTTPException(status_code=403, detail="Camera access forbidden")
     row = db.execute("SELECT rtsp_url_enc FROM cameras WHERE id = ?", (cam_id,)).fetchone()
     if not row:

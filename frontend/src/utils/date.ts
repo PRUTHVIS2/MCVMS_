@@ -124,6 +124,14 @@ export function normalizeDateInput(val?: string | null): string | null {
 }
 
 /**
+ * Start of a YYYY-MM-DD day in Asia/Kolkata (always UTC+05:30) as epoch ms; undefined when it is not a real date.
+ */
+export function localDayStartMs(day?: string | null): number | undefined {
+  const ms = day ? Date.parse(`${day}T00:00:00+05:30`) : NaN;
+  return isNaN(ms) ? undefined : ms;
+}
+
+/**
  * Normalizes user-entered time string (HH:MM or H:MM) into HH:MM (24h).
  */
 export function normalizeTimeInput(val?: string | null): string | null {

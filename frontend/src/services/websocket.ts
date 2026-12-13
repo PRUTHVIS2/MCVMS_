@@ -162,6 +162,12 @@ class WebSocketService {
   private dispatchMessage(data: Record<string, unknown>): void {
     const type = data.type as string;
 
+    if (type === 'access.changed') {
+      // The owner changed what this user may open: start again, so that nothing from before stays on screen
+      window.location.reload();
+      return;
+    }
+
     if (type === 'tracks') {
       const msg = data as unknown as TracksMessage;
       this.listeners.tracks.forEach((cb) => cb(msg));

@@ -21,6 +21,7 @@ import ulid
 
 from app.api.ws import manager as ws_manager
 from app.core.clock import Clock
+from app.plates.normalise import search_key
 from app.plates.worker import PlateResult
 from app.recorder.clipper import Clipper, ClipRequest, update_sidecar
 from app.rules.engine import Decision
@@ -28,6 +29,8 @@ from app.rules.models import RegisteredActionSpec
 from app.services.alerts import AlertService, format_rule_alert_message
 
 logger = logging.getLogger(__name__)
+
+_TRIGRAM_LEN = 3  # the FTS5 trigram index cannot find shorter texts
 
 
 @dataclass
@@ -336,11 +339,31 @@ class EventService:
         from_ts: int | None = None,
         to_ts: int | None = None,
         vehicle_id: int | None = None,
-        limit: int = 50
+        limit: int = 50,
+        plate: str | None = None,
+        camera_ids: list[str] | None = None
     ) -> list[dict[str, Any]]:
-        """Query events with filters."""
+        """Query events with filters.
+
+        `plate` is any part of a plate; case, spaces and hyphens do not matter. `camera_ids` limits the result to
+        the cameras a user may see.
+        """
         clauses = []
         params = []
+        if camera_ids is not None:
+            clauses.append(f"e.camera_id IN ({','.join('?' * len(camera_ids))})")
+            params.extend(camera_ids)
+        if plate and plate.strip():
+            key = search_key(plate)
+            if not key:
+                return []
+            # The key holds only A-Z0-9, so it needs no escaping in MATCH or LIKE.
+            if len(key) >= _TRIGRAM_LEN:
+                clauses.append("e.id IN (SELECT event_id FROM events_plate_fts WHERE plate_key MATCH ?)")
+                params.append(f'"{key}"')
+            else:
+                clauses.append("e.plate_key LIKE ?")
+                params.append(f"%{key}%")
         if camera_id:
             clauses.append("e.camera_id = ?")
             params.append(camera_id)

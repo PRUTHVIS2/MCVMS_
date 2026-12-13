@@ -22,6 +22,7 @@ from app.api import (
     zones,
 )
 from app.config import config
+from app.core.access_log import install as install_log_redaction
 from app.core.clock import Clock
 from app.core.db import get_connection
 from app.core.health import get_health_status, register_component
@@ -48,6 +49,7 @@ from app.vision.tracker import Tracker
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
+install_log_redaction()
 logger = logging.getLogger(__name__)
 
 active_sources: dict[str, RTSPSource] = {}

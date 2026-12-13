@@ -80,6 +80,7 @@ def setup_db():
         "INSERT INTO cameras (id, name, rtsp_url_enc, enabled, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         ("cam01", "Main Gate", encrypt_url("rtsp://localhost:8554/cam01"), 1, "online", now_ms)
     )
+    conn.execute("INSERT INTO user_cameras (user_id, camera_id) VALUES ('usr_incharge', 'cam01')")
     conn.commit()
 
     login_attempts.clear()
@@ -91,6 +92,7 @@ def setup_db():
     conn.execute("DELETE FROM calendar_exemptions")
     conn.execute("DELETE FROM registered_actions")
     conn.execute("DELETE FROM zones")
+    conn.execute("DELETE FROM user_cameras")
     conn.execute("DELETE FROM cameras")
     conn.commit()
 

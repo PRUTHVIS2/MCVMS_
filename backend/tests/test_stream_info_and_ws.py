@@ -98,7 +98,7 @@ def test_stream_info_incharge_permission():
     assert resp_ok.json()["camera_id"] == cam_id
 
 def test_websocket_subscribe():
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect(f"/ws?token={get_token()}") as ws:
         ws.send_text('{"type": "subscribe", "camera_ids": ["cam01"]}')
         resp = ws.receive_json()
         assert resp["type"] == "subscribed"

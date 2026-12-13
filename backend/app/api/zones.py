@@ -15,7 +15,7 @@ import ulid
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ValidationError
 
-from app.api.dependencies import require_admin, require_incharge
+from app.api.dependencies import require_access, require_admin
 from app.core.audit import log_audit
 from app.core.clock import Clock
 from app.core.db import get_db
@@ -65,9 +65,9 @@ class ZoneOut(BaseModel):
 def list_zones_for_camera(
     camera_id: str,
     db: Annotated[sqlite3.Connection, Depends(get_db)],
-    current_user: Annotated[UserOut, Depends(require_incharge)]
+    current_user: Annotated[UserOut, Depends(require_access("live"))]
 ):
-    if current_user.role == "incharge" and camera_id not in current_user.cameras:
+    if not current_user.sees_camera(camera_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
     cam = db.execute("SELECT id FROM cameras WHERE id = ?", (camera_id,)).fetchone()
     if not cam:

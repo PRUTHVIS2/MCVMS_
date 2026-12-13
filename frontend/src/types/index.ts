@@ -1,5 +1,8 @@
 export type Role = 'owner' | 'admin' | 'incharge';
 
+/** What an In-charge user can be allowed to open. */
+export type Resource = 'live' | 'events' | 'alerts' | 'system' | 'audit';
+
 export interface User {
   id: string;
   username: string;
@@ -7,6 +10,7 @@ export interface User {
   active: boolean;
   created_at: number;
   cameras: string[];
+  access?: Resource[];
 }
 
 export type CameraStatus = 'online' | 'offline' | 'reconnecting' | 'disabled';

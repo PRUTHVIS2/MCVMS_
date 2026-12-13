@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { EventItem, EventSeverity, EventStatus } from '../../types';
 import { api } from '../../services/api';
 import { wsService } from '../../services/websocket';
@@ -7,10 +7,15 @@ import {
   formatLocalDateTime,
   getLocalDateString,
   getLocalTimeString,
+  localDayStartMs,
   normalizeDateInput,
   normalizeTimeInput,
 } from '../../utils/date';
+import { getPlateInfo, getSubjectEntries } from '../../utils/plate';
 import { EventDetailDrawer } from './EventDetailDrawer';
+
+const PLATE_SEARCH_DEBOUNCE_MS = 300;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const CLASSES = [
   { value: 'person', label: 'Person' },
@@ -37,10 +42,23 @@ export const EventsPage: React.FC = () => {
   const [fromTime, setFromTime] = useState<string>('');
   const [toTime, setToTime] = useState<string>('');
 
+  // Plate search: the text box, and the text that is searched for once typing pauses
+  const [plateInput, setPlateInput] = useState<string>('');
+  const [plateQuery, setPlateQuery] = useState<string>('');
+
   // Selected event for detail drawer
   const [activeEvent, setActiveEvent] = useState<EventItem | null>(null);
 
+  const normFromDate = normalizeDateInput(fromDate);
+  const normToDate = normalizeDateInput(toDate);
+  const fromTs = localDayStartMs(normFromDate);
+  const toDayStart = localDayStartMs(normToDate);
+  const toTs = toDayStart === undefined ? undefined : toDayStart + DAY_MS - 1;
+
+  const latestRequest = useRef(0);
+
   const fetchEvents = async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -48,27 +66,41 @@ export const EventsPage: React.FC = () => {
         camera_id: selectedCameraId || undefined,
         severity: selectedSeverity || undefined,
         status: selectedStatus || undefined,
+        from_ts: fromTs,
+        to_ts: toTs,
+        plate: plateQuery || undefined,
         limit: 100,
       });
-      setEvents(data);
+      // A slow answer to an older search must not replace a newer one
+      if (request === latestRequest.current) setEvents(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load events');
+      if (request === latestRequest.current) {
+        setError(err instanceof Error ? err.message : 'Failed to load events');
+      }
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => setPlateQuery(plateInput.trim()), PLATE_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [plateInput]);
+
+  useEffect(() => {
     fetchEvents();
-  }, [selectedCameraId, selectedSeverity, selectedStatus]);
+  }, [selectedCameraId, selectedSeverity, selectedStatus, fromTs, toTs, plateQuery]);
 
   // Listen for real-time WebSocket events
   useEffect(() => {
     const unsubEventCreated = wsService.onEventCreated((newEvent) => {
-      setEvents((prev) => [newEvent, ...prev]);
+      // During a plate search only the server decides what matches
+      if (plateQuery) fetchEvents();
+      else setEvents((prev) => [newEvent, ...prev]);
     });
 
     const unsubEventUpdated = wsService.onEventUpdated((updatedEvent) => {
+      if (plateQuery) fetchEvents();
       setEvents((prev) =>
         prev.map((e) => (e.id === updatedEvent.id ? { ...e, ...updatedEvent } : e))
       );
@@ -81,7 +113,7 @@ export const EventsPage: React.FC = () => {
       unsubEventCreated();
       unsubEventUpdated();
     };
-  }, [activeEvent]);
+  }, [activeEvent, plateQuery, selectedCameraId, selectedSeverity, selectedStatus, fromTs, toTs]);
 
   const handleDateFromChange = (val: string) => {
     if (val.includes(':')) {
@@ -131,9 +163,6 @@ export const EventsPage: React.FC = () => {
     return false;
   };
 
-  const normFromDate = normalizeDateInput(fromDate);
-  const normToDate = normalizeDateInput(toDate);
-
   const matchesDate = (ev: EventItem): boolean => {
     if (!normFromDate && !normToDate) return true;
     const evDate = getLocalDateString(ev.started_at);
@@ -172,13 +201,20 @@ export const EventsPage: React.FC = () => {
     selectedSeverity ||
     selectedStatus ||
     selectedClass ||
+    plateInput ||
     fromDate ||
     toDate ||
     fromTime ||
     toTime
   );
 
+  const clearPlateSearch = () => {
+    setPlateInput('');
+    setPlateQuery('');
+  };
+
   const handleResetFilters = () => {
+    clearPlateSearch();
     setSelectedCameraId('');
     setSelectedSeverity('');
     setSelectedStatus('');
@@ -225,6 +261,40 @@ export const EventsPage: React.FC = () => {
       {/* Top Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-xl shadow-md">
         <div className="flex flex-wrap items-center gap-3">
+          {/* Plate Search */}
+          <div>
+            <label
+              htmlFor="plate-search"
+              className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1"
+            >
+              Number plate
+            </label>
+            <div className="relative">
+              <input
+                id="plate-search"
+                type="text"
+                placeholder="Any part, e.g. 05AB"
+                value={plateInput}
+                maxLength={32}
+                autoComplete="off"
+                onChange={(e) => setPlateInput(e.target.value)}
+                data-testid="plate-search"
+                className="w-40 bg-slate-950 border border-slate-700 rounded-lg pl-3 pr-7 py-1.5 text-xs text-white font-mono placeholder-slate-500 placeholder:font-sans focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+              {plateInput && (
+                <button
+                  type="button"
+                  onClick={clearPlateSearch}
+                  aria-label="Clear plate search"
+                  data-testid="plate-search-clear"
+                  className="absolute inset-y-0 right-0 px-2 text-slate-400 hover:text-white"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Camera Filter */}
           <div>
             <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
@@ -399,9 +469,13 @@ export const EventsPage: React.FC = () => {
             <svg className="w-12 h-12 mb-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
             </svg>
-            <p className="text-sm font-medium text-slate-300">No events found</p>
+            <p className="text-sm font-medium text-slate-300">
+              {plateQuery ? 'No clips with that plate' : 'No events found'}
+            </p>
             <p className="text-xs text-slate-500 mt-1">
-              Events triggered by rule conditions will appear here in real-time.
+              {plateQuery
+                ? 'Only vehicles that triggered an event can be found. Try a shorter part of the plate or other filters.'
+                : 'Events triggered by rule conditions will appear here in real-time.'}
             </p>
           </div>
         ) : filteredEvents.length === 0 ? (
@@ -430,6 +504,7 @@ export const EventsPage: React.FC = () => {
                   <th scope="col" className="px-4 py-3">Severity</th>
                   <th scope="col" className="px-4 py-3">Rule / Kind</th>
                   <th scope="col" className="px-4 py-3">Camera & Zone</th>
+                  <th scope="col" className="px-4 py-3">Plate</th>
                   <th scope="col" className="px-4 py-3">Subject</th>
                   <th scope="col" className="px-4 py-3">Status</th>
                   <th scope="col" className="px-4 py-3 text-right">Action</th>
@@ -437,11 +512,11 @@ export const EventsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {filteredEvents.map((ev) => {
-                  const subjectSummary = ev.subject
-                    ? Object.entries(ev.subject)
-                        .map(([k, v]) => `${k}: ${v}`)
-                        .join(', ')
-                    : '—';
+                  const subjectSummary =
+                    getSubjectEntries(ev.subject)
+                      .map(([k, v]) => `${k}: ${v}`)
+                      .join(', ') || '—';
+                  const plate = getPlateInfo(ev.subject);
 
                   return (
                     <tr
@@ -470,6 +545,22 @@ export const EventsPage: React.FC = () => {
                       <td className="px-4 py-3.5 whitespace-nowrap text-slate-300">
                         <span className="font-semibold text-slate-200">{ev.camera_name || ev.camera_id}</span>
                         {ev.zone_name ? ` · ${ev.zone_name}` : ''}
+                      </td>
+                      <td data-testid={`event-plate-${ev.id}`} className="px-4 py-3.5 whitespace-nowrap">
+                        {!plate ? (
+                          <span className="text-slate-500">—</span>
+                        ) : !plate.text ? (
+                          <span className="text-slate-400">Unreadable</span>
+                        ) : (
+                          <>
+                            <span className="font-mono font-semibold text-slate-100">{plate.text}</span>
+                            {plate.status === 'flagged' && (
+                              <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-300 border-amber-500/30">
+                                not readable
+                              </span>
+                            )}
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 max-w-xs truncate text-amber-400 font-mono text-[11px]">
                         {subjectSummary}
