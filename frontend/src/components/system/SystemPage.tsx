@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { SystemHealth } from '../../types';
 import { api } from '../../services/api';
 import { formatLocalDateTime } from '../../utils/date';
+import { StorageAndQuality } from './StorageAndQuality';
 
 export const SystemPage: React.FC = () => {
   const [health, setHealth] = useState<SystemHealth | null>(null);
@@ -80,6 +81,28 @@ export const SystemPage: React.FC = () => {
             >
               <strong className="font-semibold">Number plates are not being read.</strong> {health.plate_reader.message}.
               Alerts and recording are not affected.
+            </div>
+          )}
+
+          {health.detector?.status === 'off' && (
+            <div
+              role="alert"
+              data-testid="detector-banner"
+              className="p-4 bg-red-950/70 border border-red-700 rounded-xl text-xs text-red-200"
+            >
+              <strong className="font-semibold">Vehicles and people are not being detected.</strong>{' '}
+              {health.detector.message}. Live video and recording are not affected.
+            </div>
+          )}
+          {health.startup_checks?.some((c) => c.status !== 'ok') && (
+            <div
+              role="alert"
+              data-testid="startup-warnings"
+              className="p-4 bg-amber-950/60 border border-amber-700 rounded-xl text-xs text-amber-200 space-y-1"
+            >
+              {health.startup_checks.filter((c) => c.status !== 'ok').map((c) => (
+                <p key={c.name}><strong className="font-semibold">{c.name}:</strong> {c.message}.</p>
+              ))}
             </div>
           )}
 
@@ -194,6 +217,8 @@ export const SystemPage: React.FC = () => {
             </div>
           </div>
 
+          <StorageAndQuality health={health} />
+
           {/* Camera Status Table */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
             <div className="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
@@ -211,7 +236,8 @@ export const SystemPage: React.FC = () => {
                     <th scope="col" className="px-5 py-3">Camera Name</th>
                     <th scope="col" className="px-5 py-3">Status</th>
                     <th scope="col" className="px-5 py-3">Resolution</th>
-                    <th scope="col" className="px-5 py-3">FPS</th>
+                    <th scope="col" className="px-5 py-3">Camera FPS</th>
+                    <th scope="col" className="px-5 py-3">Analysed FPS</th>
                     <th scope="col" className="px-5 py-3">Features</th>
                     <th scope="col" className="px-5 py-3">Decode Issues</th>
                   </tr>
@@ -244,6 +270,9 @@ export const SystemPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3.5 font-mono text-[11px] text-slate-300">
                         {c.fps ? `${Math.round(c.fps)} fps` : '—'}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-[11px] text-slate-300">
+                        {c.analysis_fps ? `${c.analysis_fps} fps` : '—'}
                       </td>
                       <td className="px-5 py-3.5 space-x-1">
                         {c.features?.vehicles && (
@@ -307,57 +336,6 @@ export const SystemPage: React.FC = () => {
               </div>
             </div>
           )}
-
-          {/* About Accuracy Section (from docs/01 s6) */}
-          <div
-            data-testid="about-accuracy-section"
-            className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md"
-          >
-            <div className="flex items-center space-x-2.5 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-white tracking-wide">
-                  About Accuracy &amp; Honest Limitations
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Operational boundaries per product specification (docs/01 Section 6).
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-xs">
-              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
-                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
-                  <span>1. Licence Plates</span>
-                </h4>
-                <p className="text-slate-300 leading-relaxed text-[11px]">
-                  Unreadable at night glare, extreme camera angles, dirty or damaged plates. Many two-wheelers carry no readable front plate, requiring rear-facing gate views.
-                </p>
-              </div>
-
-              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
-                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
-                  <span>2. Vehicle Colour</span>
-                </h4>
-                <p className="text-slate-300 leading-relaxed text-[11px]">
-                  Colour classification is unreliable at night and under artificial coloured illumination. Silver, grey, and white are easily confused. Colour is never used for identity resolution.
-                </p>
-              </div>
-
-              <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-1.5">
-                <h4 className="font-semibold text-amber-400 flex items-center space-x-1.5">
-                  <span>3. Heavy Vehicle Heuristic</span>
-                </h4>
-                <p className="text-slate-300 leading-relaxed text-[11px]">
-                  &quot;Heavy&quot; is a heuristic derived from the detected category (truck, bus). Small trucks and commercial tempos may be classed as trucks; auto-rickshaws require custom class mapping.
-                </p>
-              </div>
-            </div>
-          </div>
         </>
       ) : null}
     </div>

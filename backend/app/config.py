@@ -59,5 +59,4 @@ try:
     config, storage_policy = load_config()
 except Exception as e:
     import sys
-    print(f"Error loading configuration: {e}")
-    sys.exit(1)
+    sys.exit(f"Error loading configuration: {e}")  # written to stderr, exit code 1

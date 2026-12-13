@@ -19,6 +19,7 @@ import type {
   ZoneKind,
   ZoneShape,
 } from '../types';
+import { ApiError, UNAUTHORIZED_EVENT } from './errors';
 
 const TOKEN_KEY = 'mcvms_token';
 
@@ -49,12 +50,20 @@ class ApiClient {
       headers.set('Content-Type', 'application/json');
     }
 
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${endpoint}`, {
+        ...options,
+        headers,
+      });
+    } catch {
+      throw new ApiError('The server does not answer. Check that the backend is running.', 0);
+    }
 
     if (!response.ok) {
+      if (response.status === 401 && token && !endpoint.startsWith('/auth/')) {
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+      }
       let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
       try {
         const errorJson = await response.json();
@@ -66,7 +75,11 @@ class ApiClient {
       } catch {
         // use default status message
       }
-      throw new Error(errorMessage);
+      // The development server answers 5xx without text when the backend is off.
+      if (response.status >= 500 && errorMessage.startsWith('HTTP ')) {
+        errorMessage = 'The server does not answer. Check that the backend is running.';
+      }
+      throw new ApiError(errorMessage, response.status);
     }
 
     // Handle 204 No Content
@@ -364,6 +377,10 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ reason }),
     });
+  }
+
+  public async pinEvent(eventId: string, pinned: boolean): Promise<EventItem> {
+    return this.request<EventItem>(`/events/${eventId}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) });
   }
 
   public getEventClipUrl(eventId: string): string {

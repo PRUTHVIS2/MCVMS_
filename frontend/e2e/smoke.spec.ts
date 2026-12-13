@@ -409,7 +409,7 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(page.getByText(/Trigger Point: 10s \(10s pre-roll \+ 10s hold\)/i)).toBeVisible();
   });
 
-  test('system health diagnostics, active model and accuracy constraints', async ({ page }) => {
+  test('system health diagnostics, and active model', async ({ page }) => {
     await page.goto('/');
     await page.fill('input#username', 'admin');
     await page.fill('input#password', 'adminpass');
@@ -428,12 +428,7 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(page.getByText('Configuration Summary')).toBeVisible();
     await expect(page.getByText('yolo11n.pt')).toBeVisible();
 
-    // Verify "About accuracy" section is displayed without ID-card text
-    await expect(page.getByTestId('about-accuracy-section')).toBeVisible();
-    await expect(page.getByText(/1\. Licence Plates/i)).toBeVisible();
-    await expect(page.getByText(/2\. Vehicle Colour/i)).toBeVisible();
-    await expect(page.getByText(/3\. Heavy Vehicle Heuristic/i)).toBeVisible();
-    await expect(page.getByText(/ID-Card/i)).not.toBeVisible();
+    await expect(page.getByText(/Privacy checklist|About Accuracy|ID-Card/i)).toHaveCount(0);
   });
 
   test('user management and audit log feed for owner', async ({ page }) => {

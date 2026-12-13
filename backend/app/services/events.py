@@ -11,6 +11,7 @@ docs/04_ZONES_AND_RULES.md sections 5-6, docs/08_API_AND_UI.md sections 1, 2, 5:
 import json
 import logging
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ import cv2
 import ulid
 
 from app.api.ws import manager as ws_manager
+from app.core import latency
 from app.core.clock import Clock
 from app.plates.normalise import search_key
 from app.plates.worker import PlateResult
@@ -58,11 +60,15 @@ class EventService:
         alert_service: AlertService | None = None,
         clipper: Clipper | None = None,
         clock: Clock | None = None,
-        plates_available: Callable[[], bool] | None = None
+        plates_available: Callable[[], bool] | None = None,
+        recording_allowed: Callable[[], bool] = lambda: True,
+        defer_clips: bool = False
     ):
         self.alert_service = alert_service or AlertService()
         self.clipper = clipper
         self.clock = clock or Clock()
+        self.defer_clips = defer_clips  # True: a background job cuts the clips (Clipper.repair_all_pending)
+        self.recording_allowed = recording_allowed  # False while the disk is almost full: events without video
         # Map: (rule_id, track_id) -> dict(event_id, started_at, rule_spec, severity)
         self.active_events: dict[tuple[str, int | None], dict[str, Any]] = {}
         # Live plate reading: says whether plates can be read now. None when this service has no plate reader.
@@ -81,6 +87,7 @@ class EventService:
         now_ms: int | None = None
     ) -> dict[str, Any]:
         """Handle a Decision emitted by RuleEngine."""
+        rule_fired = time.perf_counter()
         cam_name = camera_name or camera_id
         state_key = (decision.rule_id, decision.track_id)
 
@@ -163,6 +170,7 @@ class EventService:
                     now_ms=self.clock.now_ms(),
                     alert_ttl_min=ttl_min
                 )
+                latency.record("rule_to_alert", (time.perf_counter() - rule_fired) * 1000)
 
             return event_row
 
@@ -210,7 +218,7 @@ class EventService:
 
             # Schedule / cut clip if clipper is present and not dry-run
             clip_id = None
-            if self.clipper and not dry:
+            if self.clipper and not dry and self.recording_allowed():
                 pre_roll = spec.response.pre_roll_s if spec and spec.response.pre_roll_s is not None else 15.0
                 hold = spec.response.hold_s if spec and spec.response.hold_s is not None else 20.0
                 max_clip = spec.response.max_clip_min if spec else 15.0
@@ -234,7 +242,8 @@ class EventService:
                             req,
                             source_file=source_file,
                             wait_timeout_s=1.0,
-                            db_conn=db_conn
+                            db_conn=db_conn,
+                            **({"defer": True} if self.defer_clips and source_file is None else {})
                         )
                         clip_id = res.clip_id
                         db_conn.execute(
@@ -308,10 +317,13 @@ class EventService:
     def get_event_by_id(self, db_conn: sqlite3.Connection, event_id: str) -> dict[str, Any] | None:
         """Fetch event by ID with parsed JSON fields, camera_name and zone_name."""
         query = """
-            SELECT e.*, c.name AS camera_name, z.name AS zone_name
+            SELECT e.*, c.name AS camera_name, z.name AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
+                   k.expires_at AS clip_expires_at, k.integrity AS clip_integrity,
+                   k.start_ts AS clip_start_ts, k.end_ts AS clip_end_ts
             FROM events e
             LEFT JOIN cameras c ON e.camera_id = c.id
             LEFT JOIN zones z ON e.zone_id = z.id
+            LEFT JOIN clips k ON e.clip_id = k.id
             WHERE e.id = ?
         """
         row = db_conn.execute(query, (event_id,)).fetchone()
@@ -391,10 +403,13 @@ class EventService:
 
         where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         query = f"""
-            SELECT e.*, c.name AS camera_name, z.name AS zone_name
+            SELECT e.*, c.name AS camera_name, z.name AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
+                   k.expires_at AS clip_expires_at, k.integrity AS clip_integrity,
+                   k.start_ts AS clip_start_ts, k.end_ts AS clip_end_ts
             FROM events e
             LEFT JOIN cameras c ON e.camera_id = c.id
             LEFT JOIN zones z ON e.zone_id = z.id
+            LEFT JOIN clips k ON e.clip_id = k.id
             {where_clause}
             ORDER BY e.started_at DESC
             LIMIT ?

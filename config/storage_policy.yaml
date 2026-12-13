@@ -1,8 +1,21 @@
-continuous: {}
+# Storage rules (docs/07). Every key, its default and its meaning: backend/app/recorder/policy.py.
+# A typing mistake here stops the start-up with the name of the wrong key.
+continuous:
+  retention_hours: 12      # Raw recording kept for cutting clips.
 clips: {}
-retention: {}
-disk: {}
+retention:
+  event_low_days: 14
+  event_medium_days: 30
+  event_critical_days: 90
+  metadata_days: 365       # Event rows without video.
+  # WHY: footage recorded before this day is evaluation data (the labelled plate passes) and is never deleted
+  # automatically. FAILURE: if the disk stays full because of it, copy the footage away, then remove this line.
+  keep_recorded_before: 2026-12-14
+disk:                      # Percent of the disk that is used, by all programs together.
+  warn_percent: 80
+  clean_percent: 90
+  emergency_percent: 95
 index: {}
 integrity: {}
-backup: {}
+backup: {}                 # enabled: true needs paths.backup in app.yaml.
 privacy_placeholders: {}

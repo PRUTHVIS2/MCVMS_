@@ -25,7 +25,11 @@ export function getSubjectEntries(subject?: Record<string, any> | null): [string
   return Object.entries(subject ?? {}).flatMap(([key, value]): [string, unknown][] => {
     if (PLATE_FIELDS.has(key)) return [];
     if (key !== 'attributes' || !value || typeof value !== 'object') return [[key, value]];
-    const { plate: _plate, ...others } = value as Record<string, unknown>;
-    return Object.keys(others).length > 0 ? [[key, others]] : [];
+    const { plate: _plate, category, heavy, ...others } = value as Record<string, any>;
+    const entries: [string, unknown][] = [];
+    if (category?.state === 'known') entries.push(['vehicle type', category.value]);
+    if (heavy?.state === 'known') entries.push(['heavy vehicle', heavy.value ? 'yes' : 'no']);
+    if (Object.keys(others).length > 0) entries.push([key, others]);
+    return entries;
   });
 }

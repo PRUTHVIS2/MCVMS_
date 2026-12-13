@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 _env_set = False
+_STOP_WAIT_S = 3.0  # Longer than the 2.5 s network timeout set below
 
 def _set_rtsp_tcp_env() -> None:
     """Force RTSP over TCP, low-delay unbuffered playback and 2.5s connect timeout in OpenCV FFMPEG backend."""
@@ -81,17 +82,18 @@ class RTSPSource:
     def stop(self) -> None:
         self.running = False
         self._stop_event.set()
-        cap_to_release = None
-        with self.lock:
-            cap_to_release = self.cap
-            self.cap = None
-        if cap_to_release:
-            try:
-                cap_to_release.release()
-            except Exception:
-                pass
+        # The reader thread releases the stream itself. Releasing it here while a read is running crashes inside OpenCV,
+        # so that is only the last resort for a reader that hangs longer than its own network timeout (2.5 s).
         if self.thread and self.thread.is_alive():
-            self.thread.join(timeout=2.0)
+            self.thread.join(timeout=_STOP_WAIT_S)
+        with self.lock:
+            cap, self.cap = self.cap, None
+        if cap:
+            logger.warning(f"Camera {self.camera_id or 'unknown'}: the reader did not stop in time, closing its stream")
+            try:
+                cap.release()
+            except Exception as e:  # noqa: BLE001 - OpenCV raises its own types here
+                logger.debug(f"Could not release the stream: {type(e).__name__}")
 
     def get_latest(self) -> Optional[Tuple[object, int]]:
         with self.lock:

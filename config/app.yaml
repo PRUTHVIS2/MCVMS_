@@ -9,7 +9,10 @@ analysis:
   track_broadcast_hz: 25  # Target frequency (Hz) for broadcasting live bounding box tracks over WebSocket for UI overlay (default: 25 Hz / 40 ms)
 models: {}
 heavy_categories: [truck, bus]
-vehicles: {}
+vehicles:
+  category_vote_min_frames: 5  # Frames before the category of a vehicle is known (docs/05 s2)
+  category_min_share: 0.6  # Share of these frames that must agree; below it the category stays unknown
+  track_lost_s: 2.0  # A vehicle unseen for this long is forgotten
 attributes: {}
 plate:
   ocr_engine: awiros  # Step 12 gate decision (2026-12-13); needs data/envs/paddle and data/models/awiros_anpr_ocr
@@ -21,10 +24,16 @@ clips:
   segment_gap_tolerance_ms: 2500  # Tolerance (ms) for keyframe/GOP interval variance between continuous segments
   retry_limit: 5  # Max retry attempts for incomplete clips until covering segments exist
   retry_interval_s: 5.0  # Periodic retry interval (seconds)
+  ffmpeg_timeout_s: 300  # A cut that takes longer is stopped and tried again later
+  probe_timeout_s: 15  # Time allowed for reading the length of a file
 id_check: {}
 rules: {}
 training: {}
-health: {}
+health:
+  detector_retry_s: 60  # Wait before loading the vehicle detector again after it failed
+  mediamtx_sync_s: 30  # How often the cameras are compared with MediaMTX, which forgets them when it restarts
+  shutdown_job_s: 15  # Longest wait for one background job when the backend stops
+  plate_rate_days: 7  # Plate read rate on the System page: events of this many days
 privacy: {}
 auth:
   # Public, so never used: login tokens are signed with JWT_SECRET from .env, and a JWT_SECRET equal to this is refused.

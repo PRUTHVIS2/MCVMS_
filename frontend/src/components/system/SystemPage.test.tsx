@@ -81,15 +81,9 @@ describe('SystemPage Component', () => {
     await waitFor(() => expect(screen.getByTestId('plate-reader-banner')).toHaveTextContent('Weights not found'));
   });
 
-  it('renders "About accuracy" limitations section without ID-card text', async () => {
+  it('has no privacy, accuracy or ID-card section (removed on request, 2026-12-14)', async () => {
     render(<SystemPage />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('about-accuracy-section')).toBeInTheDocument();
-      expect(screen.getByText(/1\. Licence Plates/i)).toBeInTheDocument();
-      expect(screen.getByText(/2\. Vehicle Colour/i)).toBeInTheDocument();
-      expect(screen.getByText(/3\. Heavy Vehicle Heuristic/i)).toBeInTheDocument();
-      expect(screen.queryByText(/ID-Card/i)).not.toBeInTheDocument();
-    });
+    await waitFor(() => expect(screen.getByText('Configuration Summary')).toBeInTheDocument());
+    expect(screen.queryByText(/Privacy checklist|About Accuracy|ID-Card/i)).not.toBeInTheDocument();
   });
 });

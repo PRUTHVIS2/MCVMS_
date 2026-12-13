@@ -401,31 +401,54 @@ class AlertService:
         db_conn: sqlite3.Connection
     ) -> None:
         """Dismiss active camera_offline alert when camera comes back online."""
+        self._clear(db_conn, "camera_offline", camera_id, "Camera back online")
+
+    def clear_disk_low(self, db_conn: sqlite3.Connection) -> None:
+        """Dismiss the disk alert once there is enough space again."""
+        self._clear(db_conn, "disk_low", "disk", "Enough disk space again")
+
+    def _clear(self, db_conn: sqlite3.Connection, kind: str, target_id: str, reason: str) -> None:
         row = db_conn.execute(
-            "SELECT id FROM alerts WHERE kind = 'camera_offline' AND target_id = ? AND status = 'open'",
-            (camera_id,)
+            "SELECT id FROM alerts WHERE kind = ? AND target_id = ? AND status = 'open'", (kind, target_id)
         ).fetchone()
-        if row:
-            db_conn.execute(
-                "UPDATE alerts SET status = 'dismissed', dismiss_reason = 'Camera back online' WHERE id = ?",
-                (row["id"],)
-            )
-            db_conn.commit()
-            updated = self.get_alert_by_id(db_conn, row["id"])
-            if updated:
-                ws_manager.broadcast_alert("alert.updated", updated)
+        if row is None:
+            return
+        db_conn.execute("UPDATE alerts SET status = 'dismissed', dismiss_reason = ? WHERE id = ?", (reason, row["id"]))
+        db_conn.commit()
+        updated = self.get_alert_by_id(db_conn, row["id"])
+        if updated:
+            ws_manager.broadcast_alert("alert.updated", updated)
+
+    def raise_clip_damaged(
+        self, clip_id: str, problem: str, now_ms: int, db_conn: sqlite3.Connection
+    ) -> dict[str, Any]:
+        """Raise a medium alert for a clip whose file is missing or no longer matches its SHA-256."""
+        row = db_conn.execute("SELECT id FROM events WHERE clip_id = ?", (clip_id,)).fetchone()
+        text = "is missing" if problem == "missing" else "was changed or damaged after recording"
+        return self.create_alert(
+            db_conn=db_conn,
+            level="medium",
+            kind="clip_damaged",
+            message=f"The video of an event {text}",
+            target_type="clip",
+            target_id=clip_id,
+            event_id=row["id"] if row else None,
+            now_ms=now_ms
+        )
 
     def raise_disk_low(
         self,
         free_gb: float,
         now_ms: int,
-        db_conn: sqlite3.Connection
+        db_conn: sqlite3.Connection,
+        level: str = "critical",
+        note: str = ""
     ) -> dict[str, Any]:
-        """Raise critical disk_low alert."""
-        message = f"Disk low: {free_gb:.1f} GB remaining"
+        """Raise a disk_low alert; `note` says what the system does about it."""
+        message = f"Disk low: {free_gb:.1f} GB remaining{note}"
         return self.create_alert(
             db_conn=db_conn,
-            level="critical",
+            level=level,
             kind="disk_low",
             message=message,
             target_type="system",

@@ -148,8 +148,8 @@ def rebuild_index(
             """
             INSERT INTO clips (
                 id, kind, camera_id, path, sidecar_path, start_ts, end_ts,
-                duration_s, size_bytes, sha256, status, retention_class, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                duration_s, size_bytes, sha256, status, retention_class, created_at, expires_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 path = excluded.path,
                 sidecar_path = excluded.sidecar_path,
@@ -159,12 +159,13 @@ def rebuild_index(
                 size_bytes = excluded.size_bytes,
                 sha256 = excluded.sha256,
                 status = excluded.status,
-                retention_class = excluded.retention_class
+                retention_class = excluded.retention_class,
+                expires_at = excluded.expires_at
             """,
             (
                 clip_id, kind, camera_id, video_path or str(meta.get("path", "")),
                 str(meta_file), start_ts, end_ts, duration_s, size_bytes,
-                expected_sha, status, retention_class, created_at
+                expected_sha, status, retention_class, created_at, meta.get("expires_at")
             )
         )
         stats["restored_clips"] += 1

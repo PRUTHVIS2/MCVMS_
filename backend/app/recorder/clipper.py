@@ -17,14 +17,18 @@ import time
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Callable
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
 import ulid
 
 from app.config import config
 from app.core.clock import Clock
+from app.recorder.policy import RetentionPolicy, expiry, load_storage_settings
 
 logger = logging.getLogger(__name__)
+
+SEGMENT_S = 10  # length of one file of the continuous recording (docs/07 s2)
 
 
 @dataclass
@@ -117,6 +121,16 @@ def parse_segment_timestamp(filename_or_path: str, tz: Optional[Any] = timezone.
 _sidecar_lock = threading.Lock()
 
 
+def run_ffmpeg(cmd: List[str]) -> bool:
+    """Run one FFmpeg command. False when it fails or exceeds `clips.ffmpeg_timeout_s`; it is then killed."""
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=float(config.clips.get("ffmpeg_timeout_s", 300)))
+    except (subprocess.TimeoutExpired, OSError) as e:
+        logger.error(f"FFmpeg did not finish: {type(e).__name__}")
+        return False
+    return res.returncode == 0
+
+
 def update_sidecar(sidecar_path: Path, changes: dict[str, Any]) -> None:
     """Merge `changes` into a sidecar.
 
@@ -152,7 +166,9 @@ def get_video_duration_ffprobe(filepath: Path) -> float:
         str(filepath)
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        res = subprocess.run(
+            cmd, capture_output=True, text=True, check=True, timeout=float(config.clips.get("probe_timeout_s", 15))
+        )
         return float(res.stdout.strip())
     except Exception:
         return 0.0
@@ -167,8 +183,10 @@ class Clipper:
         continuous_dir: str = "data/continuous",
         clock: Optional[Clock] = None,
         segment_tz: Optional[Any] = timezone.utc,
-        segment_gap_tolerance_ms: Optional[int] = None
+        segment_gap_tolerance_ms: Optional[int] = None,
+        retention: Optional[RetentionPolicy] = None
     ):
+        self.retention = retention or load_storage_settings().retention
         self.clips_dir = Path(clips_dir)
         self.continuous_dir = Path(continuous_dir)
         self.clock = clock or Clock()
@@ -284,8 +302,7 @@ class Clipper:
                 str(temp_output)
             ]
 
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            if res.returncode == 0 and temp_output.exists() and temp_output.stat().st_size > 0:
+            if run_ffmpeg(cmd) and temp_output.exists() and temp_output.stat().st_size > 0:
                 success = True
                 break
 
@@ -349,8 +366,7 @@ class Clipper:
                 str(temp_output)
             ]
 
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            if res.returncode == 0 and temp_output.exists() and temp_output.stat().st_size > 0:
+            if run_ffmpeg(cmd) and temp_output.exists() and temp_output.stat().st_size > 0:
                 success = True
                 break
 
@@ -411,8 +427,7 @@ class Clipper:
                 "-y",
                 str(img_path)
             ]
-            res = subprocess.run(cmd, capture_output=True)
-            if res.returncode == 0 and img_path.exists():
+            if run_ffmpeg(cmd) and img_path.exists():
                 key_frames.append(img_name)
 
         return key_frames
@@ -424,9 +439,14 @@ class Clipper:
         source_file: Optional[Path] = None,
         source_start_ms: Optional[int] = None,
         db_conn: Optional[Any] = None,
-        wait_timeout_s: float = 15.0
+        wait_timeout_s: float = 15.0,
+        defer: bool = False
     ) -> ClipResult:
-        """Execute full clip cutting workflow."""
+        """Execute full clip cutting workflow.
+
+        With `defer` only the sidecar and a 'pending' row are written; `repair_all_pending` cuts the clip once its end
+        is recorded. Live cameras use this, because cutting takes a second or more and the rules would stand still.
+        """
         clip_id = req.clip_id or str(ulid.ULID())
         now_ms = self.clock.now_ms()
 
@@ -481,7 +501,11 @@ class Clipper:
             else:
                 eff_retention_class = "event_medium"
 
-        if source_file is not None and source_file.exists():
+        if defer:
+            cut_success = False
+            status = "pending"
+            status_reason = "Waiting for the recording"
+        elif source_file is not None and source_file.exists():
             # Batch mode: cut directly from file
             source_dur = get_video_duration_ffprobe(source_file)
             base_t = source_start_ms or req.start_ts_ms
@@ -557,7 +581,7 @@ class Clipper:
                         status_reason = "Full coverage"
 
         if not cut_success:
-            if status != "incomplete":
+            if status not in ("incomplete", "pending"):
                 status = "needs_repair"
             sha256 = ""
             size_bytes = 0
@@ -569,6 +593,9 @@ class Clipper:
             sha256 = compute_sha256(final_mp4)
             size_bytes = final_mp4.stat().st_size
             key_frames = self.extract_key_frames(final_mp4, measured_dur_s)
+
+        # Sighting clips no longer exist as a feature, so only event classes have an expiry date.
+        expires_at = expiry(eff_retention_class, now_ms, self.retention)
 
         # Write sidecar JSON
         sidecar_data = {
@@ -589,6 +616,7 @@ class Clipper:
             "key_frames": key_frames,
             "retention_class": eff_retention_class,
             "created_at": now_ms,
+            "expires_at": expires_at,
             "metadata": req.metadata
         }
 
@@ -603,8 +631,8 @@ class Clipper:
                     """
                     INSERT INTO clips (
                         id, kind, camera_id, path, sidecar_path, start_ts, end_ts,
-                        duration_s, size_bytes, sha256, status, retention_class, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        duration_s, size_bytes, sha256, status, retention_class, created_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         path=excluded.path,
                         sidecar_path=excluded.sidecar_path,
@@ -616,7 +644,7 @@ class Clipper:
                     (
                         clip_id, req.kind, req.camera_id, str(final_mp4), str(sidecar_json),
                         win_start, win_end, measured_dur_s, size_bytes, sha256, status,
-                        eff_retention_class, now_ms
+                        eff_retention_class, now_ms, expires_at
                     )
                 )
                 db_conn.commit()
@@ -656,7 +684,7 @@ class Clipper:
             if not clip_row:
                 logger.warning(f"Clip {clip_id} not found in database for repair")
                 return None
-            if clip_row["status"] not in ("needs_repair", "failed", "incomplete"):
+            if clip_row["status"] not in ("pending", "needs_repair", "failed", "incomplete"):
                 logger.info(f"Clip {clip_id} does not need repair (status={clip_row['status']})")
                 return None
 
@@ -780,17 +808,46 @@ class Clipper:
     def repair_all_pending(
         self,
         db_conn: Any,
-        has_gap_fn: Optional[Any] = None
+        has_gap_fn: Optional[Any] = None,
+        on_failed: Callable[[str], None] | None = None,
+        stop: Callable[[], bool] | None = None
     ) -> List[ClipResult]:
-        """Find all clips with status 'needs_repair' or 'incomplete' and attempt to repair/complete them."""
-        cursor = db_conn.execute("SELECT id FROM clips WHERE status IN ('needs_repair', 'incomplete')")
-        rows = cursor.fetchall()
+        """Cut the 'pending' clips and try again those with status 'needs_repair' or 'incomplete', oldest first.
+
+        `on_failed` is called once with the id of a clip that is given up; `stop` ends the round early.
+        """
+        rows = db_conn.execute(
+            "SELECT id, status, end_ts, sidecar_path FROM clips "
+            "WHERE status IN ('pending', 'needs_repair', 'incomplete') ORDER BY status = 'incomplete', created_at"
+        ).fetchall()
         results = []
         for row in rows:
+            if stop is not None and stop():
+                break
+            # The file that holds the end of the clip is complete one segment later. Trying before that would only
+            # use up the retries and cut the same clip twice.
+            if row["end_ts"] and self.clock.now_ms() < row["end_ts"] + SEGMENT_S * 1000:
+                continue
             res = self.repair_clip(row["id"], db_conn=db_conn, has_gap_fn=has_gap_fn)
             if res:
                 results.append(res)
+            elif row["status"] != "incomplete" and self._give_up(row, db_conn) and on_failed is not None:
+                on_failed(row["id"])
         return results
+
+    def _give_up(self, row: Any, db_conn: Any) -> bool:
+        """Count a failed repair. After `clips.retry_limit` attempts the clip is 'failed' and is not tried again."""
+        sidecar = Path(row["sidecar_path"]) if row["sidecar_path"] else None
+        if sidecar is not None and sidecar.exists():
+            with open(sidecar, "r", encoding="utf-8") as f:
+                attempts = json.load(f).get("retry_count", 0) + 1
+            failed = attempts >= int(config.clips.get("retry_limit", 5))
+            update_sidecar(sidecar, {"retry_count": attempts, **({"status": "failed"} if failed else {})})
+            if not failed:
+                return False
+        db_conn.execute("UPDATE clips SET status = 'failed' WHERE id = ?", (row["id"],))
+        db_conn.commit()
+        return True
 
     def retry_incomplete_clips(
         self,

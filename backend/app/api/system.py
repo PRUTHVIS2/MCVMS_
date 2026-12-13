@@ -7,6 +7,7 @@ docs/08_API_AND_UI.md section 2:
 """
 
 import json
+import logging
 import os
 import shutil
 import sqlite3
@@ -16,14 +17,21 @@ from fastapi import APIRouter, Depends, Query
 import torch
 
 from app.api.dependencies import require_access
-from app.config import config, storage_policy
+from app.config import config
+from app.core import latency
 from app.core.clock import Clock
 from app.core.db import get_db
 from app.core.health import get_component, get_decode_errors, get_dropped_frames
 from app.models.user import UserOut
+from app.pipeline.camera_runtime import get_runtime
+from app.plates.read_rate import plate_read_rate
+from app.recorder.policy import DAY_MS, disk_level, load_storage_settings
 
 router = APIRouter(tags=["system"])
 clock = Clock()
+logger = logging.getLogger(__name__)
+
+_DISK_STATUS = {"ok": "ok", "warn": "warning", "clean": "warning", "emergency": "critical"}
 
 
 @router.get("/system/health", response_model=dict[str, Any])
@@ -35,6 +43,9 @@ def get_system_health(
     # 1. Camera statuses
     cam_rows = db.execute("SELECT id, name, status, width, height, fps, enabled FROM cameras").fetchall()
     cameras = [dict(c) for c in cam_rows if current_user.sees_camera(c["id"])]
+    for c in cameras:
+        runtime = get_runtime(c["id"])
+        c["analysis_fps"] = round(runtime.analysis_fps(), 1) if runtime else None
 
     # 2. Disk usage
     data_dir = config.paths.get("data_dir", "data")
@@ -52,10 +63,11 @@ def get_system_health(
             "used_gb": round(used_gb, 2),
             "free_gb": round(free_gb, 2),
             "percent_used": round((used / total) * 100, 1),
-            "status": "critical" if free_gb < 5.0 else ("warning" if free_gb < 15.0 else "ok")
+            # The same limits that start the clean-up, so the page and the system agree.
+            "status": _DISK_STATUS[disk_level(used / total * 100, load_storage_settings().disk)]
         }
-    except Exception:
-        pass
+    except OSError as e:
+        logger.error("Could not measure the disk: %s", e)
 
     # 3. GPU stats
     gpu_available = torch.cuda.is_available()
@@ -64,8 +76,10 @@ def get_system_health(
     gpu_memory_total = 0
     if gpu_available:
         try:
-            gpu_memory_used = round(torch.cuda.memory_allocated(0) / (1024 ** 2), 1)
-            gpu_memory_total = round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 2), 1)
+            # Of the whole card, so other programs that take GPU memory are visible too.
+            free_bytes, total_bytes = torch.cuda.mem_get_info(0)
+            gpu_memory_used = round((total_bytes - free_bytes) / (1024 ** 2), 1)
+            gpu_memory_total = round(total_bytes / (1024 ** 2), 1)
         except Exception:
             pass
 
@@ -81,6 +95,7 @@ def get_system_health(
     decode_errors = {c: n for c, n in get_decode_errors().items() if current_user.sees_camera(c)}
     dropped_frames = {c: n for c, n in get_dropped_frames().items() if current_user.sees_camera(c)}
 
+    rate_days = float(config.health.get("plate_rate_days", 7))
     return {
         "status": "ok",
         "timestamp": clock.now_ms(),
@@ -90,10 +105,13 @@ def get_system_health(
         "decode_errors": decode_errors,
         "dropped_frames": dropped_frames,
         "plate_reader": get_component("plate_reader"),
-        "plate_accuracy": {
-            "wrong_accepted_rate": 0.0,
-            "target": "1 percent or less"
-        }
+        "plate_read_rate": {
+            "days": rate_days, **plate_read_rate(db, clock.now_ms() - int(rate_days * DAY_MS), [c["id"] for c in cameras])
+        },
+        "detector": get_component("detector"),
+        "storage": get_component("storage"),
+        "startup_checks": get_component("startup").get("checks", []),
+        "alert_latency_ms": latency.summarise(latency.get_samples("rule_to_alert")),
     }
 
 
@@ -118,7 +136,7 @@ def get_config_summary(
             "retry_interval_s": config.clips.get("retry_interval_s", 5.0),
             "segment_gap_tolerance_ms": config.clips.get("segment_gap_tolerance_ms", 2500),
         },
-        "retention": storage_policy.retention
+        "retention": load_storage_settings().retention.model_dump(mode="json")
     }
 
 

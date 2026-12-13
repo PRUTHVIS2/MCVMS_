@@ -176,3 +176,15 @@ describe('overlay coordinate and scaling maths', () => {
   });
 });
 
+
+describe('heavy chip', () => {
+  it('names heavy vehicles and says nothing about the others', () => {
+    const chips = (value: boolean) =>
+      getAttributeChips({
+        id: 1, class: 'truck', conf: 0.9, bbox: [0, 0, 1, 1], foot_point: [0, 0], in_zones: [],
+        attributes: { category: { value: 'truck', conf: 1, state: 'known' }, heavy: { value, conf: 1, state: 'known' } },
+      } as never);
+    expect(chips(true)).toEqual(['truck', 'heavy']);
+    expect(chips(false)).toEqual(['truck']);
+  });
+});

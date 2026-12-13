@@ -40,9 +40,9 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | 11   | People rules                                         | PASSED             | 2026-12-12 | 1        | Person presets (person_in_zone, person_dwell, person_count, person_line) & min_box_px; scope cleanup (removed person_no_id/unregistered_vehicle & id_state/registry attrs); plate-free person alerts; 6 synthetic + 2 real run_rules PASS; live cam03 walkthrough & AuthContext login-error fix |
 | 12   | Plate OCR baseline (DECISION GATE)                   | APPROVED           | 2026-12-12 | 1        | Code, tests and baseline report done (172 tests pass); gate decided 2026-12-13: Awiros, continue |
 | 13   | Live plate reading                                   | APPROVED           | 2026-12-13 | 1        | 198 backend and 95 frontend tests pass; real-time check on 60 labelled clips matches Step 12 (29 of 50 correct) |
-| 14   | Plate in the UI and search (milestone B)             | PASSED             | 2026-12-13 | 1        | Plate column, plate card, partial plate search, camera scoping; 226 backend, 105 vitest and 12 Playwright tests pass. Waiting for the human checkpoint and approval |
-| 15   | System health, benchmarks, retention                 | NOT_STARTED        |            |          |                                                                                                                                                                                             |
-| 16   | Hardening, demo, handover                            | NOT_STARTED        |            |          |                                                                                                                                                                                             |
+| 14   | Plate in the UI and search (milestone B)             | APPROVED           | 2026-12-13 | 1        | Plate column, plate card, partial plate search, camera scoping; 226 backend, 105 vitest and 12 Playwright tests pass |
+| 15   | System health, benchmarks, retention                 | PASSED             | 2026-12-14 | 1        | Retention, disk levels, integrity check, backup, health page, benchmark 1 to 6 cameras; heavy-vehicle rules now fire live; waits for human approval |
+| 16   | Hardening, demo, handover                            | PASSED             | 2026-12-14 | 1        | Clean shutdown, start-up checks, error pages, README and guides, demo data, permission matrix, clean-copy install; waits for human approval |
 ## Human checkpoint log (human fills)
 | Step | Checked on | Result | Notes / numbers |
 |---|---|---|---|
@@ -80,6 +80,10 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `PARTIAL` (some required tests skipped),
 | Awiros OCR time per read (CPU) | 171 ms (2941 ms before the denormal fix) | python scripts/plate_baseline.py --date 2026-12-12 --reuse-crops | 2026-12-13 |
 | Live plates, Awiros, real time: correct / wrong / flagged / unreadable | 29 / 3 / 10 / 8 of 50 (Step 12 reads with the same flag rule: 29 / 2 / 11 / 8) | python scripts/plate_live_check.py --baseline-date 2026-12-12 | 2026-12-13 |
 | Live plates: analysis rate / plate reads / dropped crops / errors | 20.0 fps median, 19.95 fps minimum / 1536 / 38 / 0 | python scripts/plate_live_check.py --baseline-date 2026-12-12 | 2026-12-13 |
+| Benchmark, 3 cameras, plates on: analysis rate / picture to alert p95 | 12.1 per second and camera / 161 ms | python -m app.tools.bench --clips (3 clips, see docs/results/bench_2026-12-14.json) --cameras 1 2 3 4 5 6 --seconds 60 | 2026-12-14 |
+| Benchmark, 4 / 5 / 6 cameras (simulated): analysis rate | 8.4 / 7.0 / 5.2 | same run | 2026-12-14 |
+| Light vehicles wrongly counted as heavy | 4 of 60, all cars seen as bus | python scripts/category_check.py | 2026-12-14 |
+| Disk space for 4 cameras (12 h recording, 30 days of clips) | 415.1 GB | python -m app.tools.bench --storage-estimate --cameras 4 | 2026-12-14 |
 
 ## Step reports
 
@@ -1854,7 +1858,7 @@ backend\.venv\Scripts\python.exe scripts\plate_live_check.py --baseline-date 202
   > loop a vehicle clip with a visible plate through a zone with a vehicle rule: the event and the alert show the plate and the clip sidecar contains it; a clip with an unreadable plate shows "plate unreadable".
 
 ### Step 14: Plate in the UI and search (MILESTONE B)
-- **Status:** PASSED by the agent's tests. NOT approved: the human checkpoint (section 6) is open.
+- **Status:** APPROVED (human, 2026-12-13).
 - **Date:** 2026-12-13
 - **1. What was built:**
   The events list has a plate column (plate, plate marked "not readable", "Unreadable", or a dash when there is none) and a search box that finds any part of a plate. The event drawer shows the plate image, the text, the reading confidence and a request to verify. Search runs on the server with the trigram index and combines with the camera, severity, status and date filters.
@@ -2011,3 +2015,110 @@ tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicabil
   - **Not fixed:** the key that encrypts camera addresses in the database (`fernet_key`) is in `config/app.yaml` too. It only matters to someone who also has the database file; changing it means encrypting the stored addresses again.
   - **Limitation:** MediaMTX serves the video itself on ports 8554, 8888 and 8889 without a login. Someone who can reach those ports and knows a camera name can watch it without the app. This needs MediaMTX authentication or a firewall before real use.
 - **6. The human check:** create an In-charge user with one camera, sign in as that user in a private window, and confirm that only that camera's video, events and alerts appear; change the access and watch the page update.
+
+### Approval: user access (additional task)
+- 2026-12-13/14 | Access per In-charge user, login for the live connection, private signing key | APPROVED by the human on 2026-12-14
+
+### Steps 15 and 16, with the heavy-vehicle fix
+- **Status:** PASSED, waiting for human approval. Both steps are reported together because the human asked to approve them together.
+- **Date:** 2026-12-14
+- **1. What was built:**
+  - Heavy-vehicle fix: the live system never filled in `category` and `heavy`, so such rules could not fire. Now each vehicle's category is voted over its frames.
+  - Step 15: storage job (retention, disk levels, weekly integrity check, backup of kept videos), "Keep video", more on the System page, benchmark with chart, storage estimate.
+  - Step 16: clean shutdown, start-up checks, refusal to start on a damaged database, error pages, demo data, README, user guide, demo script, results page, permission matrix test.
+- **2. Files:** new: `recorder/policy.py`, `recorder/storage.py`, `core/background.py`, `core/latency.py`, `core/startup.py`, `attributes/vehicle_attrs.py`, `plates/read_rate.py`, `tools/bench.py`, `tools/seed_demo.py`, `migrations/004_storage_care.sql`, 6 test files, `scripts/category_check.py`, `scripts/plot_bench.py`, 4 frontend components with 3 test files, `README.md`, `docs/USER_GUIDE.md`, `docs/DEMO_SCRIPT.md`, `docs/RESULTS.md`, `docs/results/bench_2026-12-14.*`, `docs/results/category_2026-12-14.json`. Changed: see `git status`. The 12 drawn test videos in `backend/tests/synthetic` are now kept in git.
+- **3. Test output:**
+
+`cd backend; .venv\Scripts\python.exe -m pytest -v` (last 45 lines)
+```
+tests/test_vehicle_attrs.py::test_category_needs_enough_frames_and_a_majority[seen2-expected2] PASSED [ 93%]
+tests/test_vehicle_attrs.py::test_category_needs_enough_frames_and_a_majority[seen3-None] PASSED [ 94%]
+tests/test_vehicle_attrs.py::test_majority_can_be_lost_again PASSED      [ 94%]
+tests/test_vehicle_attrs.py::test_unknown_key_in_config_is_refused PASSED [ 94%]
+tests/test_vehicle_attrs.py::test_deferred_clip_is_cut_once_its_end_is_recorded PASSED [ 94%]
+tests/test_vision.py::test_crop_full_res PASSED                          [ 95%]
+tests/test_vision.py::test_scripted_detector_analyzer PASSED             [ 95%]
+tests/test_vision.py::test_class_map_filters PASSED                      [ 95%]
+tests/test_vision.py::test_analyzer_slow_consumer PASSED                 [ 96%]
+tests/test_vision.py::test_class_map_stub PASSED                         [ 96%]
+tests/test_zone_rule_api.py::test_zone_geometry_validation PASSED        [ 96%]
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection PASSED    [ 96%]
+tests/test_zone_rule_api.py::test_zone_downgrade_conflict PASSED         [ 97%]
+tests/test_zone_rule_api.py::test_action_spec_validation_rules PASSED    [ 97%]
+tests/test_zone_rule_api.py::test_rule_templates_and_presets PASSED      [ 97%]
+tests/test_zone_rule_api.py::test_response_severity_clip_defaults_api PASSED [ 97%]
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability PASSED [ 98%]
+tests/test_zone_rule_api.py::test_calendar_exemptions_crud PASSED        [ 98%]
+tests/test_zone_rule_api.py::test_incharge_forbidden_on_zones_actions_calendar PASSED [ 98%]
+tests/test_zone_rule_api.py::test_audit_logging_for_zones_and_actions PASSED [ 98%]
+tests/test_zone_rule_api.py::test_delete_action_with_referencing_events_and_exemptions PASSED [ 99%]
+tests/test_zone_rule_api.py::test_hot_reload_into_active_runtime PASSED  [ 99%]
+tests/test_zone_rule_api.py::test_dry_run_action PASSED                  [ 99%]
+tests/test_zone_rule_api.py::test_measure_latency_tool PASSED            [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_access.py::test_alerts_and_events_follow_the_cameras[owner-expected0]
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\passlib\handlers\argon2.py:716: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+    _argon2_cffi.__version__, max_version)
+
+tests/test_zone_rule_api.py::test_zone_geometry_validation
+tests/test_zone_rule_api.py::test_normal_zone_action_rejection
+tests/test_zone_rule_api.py::test_action_spec_validation_rules
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+tests/test_zone_rule_api.py::test_person_presets_validation_and_shape_applicability
+  G:\Projects\MVMS_\mcvms\backend\.venv\Lib\site-packages\fastapi\telemetry\_api.py:240: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 379 passed, 8 warnings in 86.50s (0:01:26) ==================
+```
+`cd frontend; npx tsc -b; npx vitest run; npx playwright test`
+```
+
+ RUN  v5.0.2 G:/Projects/MVMS_/mcvms/frontend
+
+
+ Test Files  22 passed (22)
+      Tests  130 passed (130)
+   Start at  01:22:33
+   Duration  1.96s (environment 65%, transform 10%, setup 10%, tests 9%, import 5%, worker 1%)
+
+
+Running 12 tests using 3 workers
+
+  ok  3 [chromium] › e2e\smoke.spec.ts:237:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › login and render live wall with camera status and overlay (422ms)
+  ok  2 [chromium] › e2e\setup-wizard.spec.ts:279:3 › Setup Wizard E2E Tests (Milestone A) › normal zone gating: drawing a normal zone disables rule builder and finishes setup (544ms)
+  ok  4 [chromium] › e2e\smoke.spec.ts:283:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › displays login error after wrong password without losing form state and allows retry (308ms)
+  ok  6 [chromium] › e2e\smoke.spec.ts:321:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › events review, clip player with 15s pre-roll trigger marker, and drawer interaction (374ms)
+  ok  5 [chromium] › e2e\setup-wizard.spec.ts:312:3 › Setup Wizard E2E Tests (Milestone A) › special zone workflow: draw special zone, create heavy-vehicle rule, run dry run, arm rule (663ms)
+  ok  7 [chromium] › e2e\smoke.spec.ts:352:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › events class filter and medium severity 10s pre-roll trigger marker (364ms)
+  ok  1 [chromium] › e2e\plate-search.spec.ts:31:1 › search a partial plate, open the event and play the clip (1.6s)
+  ok  9 [chromium] › e2e\smoke.spec.ts:412:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › system health diagnostics, active model and accuracy constraints (319ms)
+  ok  8 [chromium] › e2e\setup-wizard.spec.ts:365:3 › Setup Wizard E2E Tests (Milestone A) › special zone workflow: draw special zone, create person rule, run dry run, arm rule (664ms)
+  ok 10 [chromium] › e2e\smoke.spec.ts:439:3 › MCVMS Frontend Smoke Tests (Mocked Backend) › user management and audit log feed for owner (358ms)
+  ok 11 [chromium] › e2e\setup-wizard.spec.ts:420:3 › Setup Wizard E2E Tests (Milestone A) › camera management: view cameras tab, test stream, edit camera, add camera, and delete camera (724ms)
+  ok 12 [chromium] › e2e\setup-wizard.spec.ts:459:3 › Setup Wizard E2E Tests (Milestone A) › aspect ratios and coordinate mapping: drawing on a 4:3 camera normalises relative to displayed frame and renders correctly on wall tile (562ms)
+
+  12 passed (3.6s)
+```
+Clean copy, installed with the commands of the README in new environments: `376 passed, 3 skipped` (model files missing). With the optional plate part installed as well, the Awiros test passes (`1 passed`).
+- **4. Commands for the human:** README section 2 (start), section 3 (tests), `docs/DEMO_SCRIPT.md` (rehearsal).
+- **5. Decisions, deviations, limitations:**
+  - Decisions are in `docs/DECISIONS.md` (2026-12-14).
+  - Goals: speed met (12.1 of 8) and alert delay met (0.16 of 2 s), both without camera and network delay. Plate goal **missed**: 58 % of all readable plates, 76 % of cars and trucks, goal 80 %.
+  - Plate reading drops pictures from 3 cameras on under the benchmark's heavy traffic.
+  - A heavy vehicle can be missed when it leaves the zone within about 4 s. In the rehearsal a smaller zone gave no alert.
+  - 4 of 60 light vehicles counted as heavy. No real lorry or bus is labelled, so missed ones are not measured.
+  - The trigger mark in a video was 1.8 s late in one measurement. Documented, not corrected.
+  - The answers for `entry_gate_person` came from the system itself, so that clip is no independent proof.
+  - First fresh copy: 13 tests failed. 12 needed the drawn videos (now in git). One needs an existing database (README: start the backend once before testing).
+  - Bugs found and fixed on the way: the rules stood still for about 1.5 s while a clip was cut; MediaMTX was only informed on the very first start; the System page showed a fixed "0 % wrong plates"; "Jump to Trigger" ignored a rule's own pre-roll; stopping a camera could crash inside OpenCV; the plate-reader install list was incomplete.
+  - Simulated first start on a copy of the real database: migration 4 works and nothing would be deleted.
+  - `npm audit` reports 5 problems in development tools (vite, vitest and parts of them); not changed.
+- **6. Human checkpoint (PLAN.md):** Step 15: run the benchmark; read the numbers; state honestly whether the targets in docs/01 s5 are met. Step 16: rehearse the demo from the script on a clean start.
+- **Change after the report (2026-12-14):** the human asked to remove the privacy checklist and "About accuracy" from the System page. The tests of these two sections were replaced by a check that they are gone.

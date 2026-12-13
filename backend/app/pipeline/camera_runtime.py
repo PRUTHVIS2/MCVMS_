@@ -10,10 +10,12 @@ import logging
 import sqlite3
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 from app.api.ws import manager as ws_manager
 from app.attributes.store import AttributeStore
+from app.attributes.vehicle_attrs import CategorySettings, CategoryVote
 from app.config import config
 from app.core.clock import Clock
 from app.core.db import get_connection
@@ -32,6 +34,8 @@ from app.vision.crops import crop_full_res
 logger = logging.getLogger(__name__)
 
 active_runtimes: dict[str, "CameraRuntime"] = {}
+
+FPS_WINDOW = 100  # analysed frames used for the speed shown on the System page
 
 
 def register_runtime(runtime: "CameraRuntime") -> None:
@@ -152,6 +156,9 @@ class CameraRuntime:
         track_hz = float(config.analysis.get("track_broadcast_hz", 25))
         self.broadcast_interval_ms = (1000.0 / track_hz) if track_hz > 0 else 40.0
         self.processed_frames: int = 0
+        self._frame_times: deque[float] = deque(maxlen=FPS_WINDOW)
+        self._category_cfg = CategorySettings.model_validate(config.vehicles)
+        self._category_votes: dict[int, CategoryVote] = {}
         self.is_running: bool = False
 
         # Subscribe to analyzer
@@ -235,6 +242,37 @@ class CameraRuntime:
         for session in to_finish:
             worker.finish(session)
 
+    def analysis_fps(self) -> float:
+        """Analysed frames per second over the last frames; 0 when the camera delivers nothing."""
+        times = list(self._frame_times)
+        if len(times) < 2:
+            return 0.0
+        # Counting up to now lets the value fall when frames stop coming.
+        return (len(times) - 1) / max(time.monotonic() - times[0], 1e-6)
+
+    def _update_categories(self, frame: TrackedFrame) -> None:
+        """Vote on the category of each vehicle and publish `category` and `heavy` (lock held)."""
+        for obj in frame.objects:
+            if obj.cls == "person":
+                continue
+            vote = self._category_votes.setdefault(obj.track_id, CategoryVote())
+            vote.add(obj.cls, frame.ts_ms)
+            result = vote.result(self._category_cfg)
+            if result is None:
+                # Also when the majority was lost again: the rule must not go on with an old answer.
+                for name in ("category", "heavy"):
+                    if self.attr_store.is_known(obj.track_id, name):
+                        self.attr_store.set_attr(obj.track_id, "vehicle", name, None, 0.0, "unknown", frame.ts_ms)
+                continue
+            category, share = result
+            for name, value in (("category", category), ("heavy", category in config.heavy_categories)):
+                self.attr_store.set_attr(obj.track_id, "vehicle", name, value, share, "known", frame.ts_ms)
+        for track_id, vote in list(self._category_votes.items()):
+            if frame.ts_ms - vote.last_seen_ms > self._category_cfg.track_lost_s * 1000:
+                del self._category_votes[track_id]
+                if track_id not in self._plate_sessions:  # otherwise _apply_plates removes it after the last read
+                    self.attr_store.remove_track(track_id)
+
     def _on_plate(self, session: PlateSession, result: PlateResult, final: bool) -> None:
         """Called by the plate worker; only stores the newest result of the vehicle."""
         with self._plate_results_lock:
@@ -284,6 +322,7 @@ class CameraRuntime:
         """Callback invoked on every TrackedFrame emitted by Analyzer."""
         self.last_frame_ts = frame.ts_ms
         self.processed_frames += 1
+        self._frame_times.append(time.monotonic())
         now_ms = frame.ts_ms
 
         conn = get_connection()
@@ -293,6 +332,7 @@ class CameraRuntime:
             return is_calendar_exempt(self.camera_id, action_id, ts, conn)
 
         with self._lock:
+            self._update_categories(frame)
             attrs = self.attr_store.all_attrs()
             decisions = self.engine.step(
                 frame=frame,

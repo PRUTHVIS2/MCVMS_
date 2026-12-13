@@ -16,6 +16,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from app.core.clock import Clock
+from app.recorder.clipper import SEGMENT_S
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,10 @@ class FFmpegRecorder:
         rtsp_url: str,
         base_dir: str = "data/continuous",
         clock: Optional[Clock] = None,
-        segment_time_s: int = 10
+        segment_time_s: int = SEGMENT_S,
+        input_args: Tuple[str, ...] = ("-rtsp_transport", "tcp")
     ):
+        self.input_args = input_args  # options for the input; the benchmark replaces them to loop a file
         self.camera_id = camera_id
         self.rtsp_url = rtsp_url
         self.base_dir = Path(base_dir) / camera_id
@@ -41,7 +44,7 @@ class FFmpegRecorder:
         self.running = False
         self.gaps: List[Tuple[int, int]] = []  # list of (gap_start_ms, gap_end_ms)
         self._last_dead_ts_ms: Optional[int] = None
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # check_health restarts with the lock held
 
     def start(self) -> None:
         """Start the continuous FFmpeg recording process."""
@@ -55,8 +58,9 @@ class FFmpegRecorder:
             cmd = [
                 "ffmpeg",
                 "-hide_banner",
+                "-nostdin",
                 "-loglevel", "warning",
-                "-rtsp_transport", "tcp",
+                *self.input_args,
                 "-i", self.rtsp_url,
                 "-an",
                 "-c", "copy",
@@ -86,8 +90,10 @@ class FFmpegRecorder:
                 # Start background subprocess with UTC timezone for cross-platform strftime
                 self.process = subprocess.Popen(
                     cmd,
+                    stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
+                    # Not a pipe: nobody reads it, and a full pipe would stop the recording after some hours.
+                    stderr=subprocess.DEVNULL,
                     env=env
                 )
                 self.running = True
@@ -218,65 +224,3 @@ class RecorderSupervisor:
                 for rec in list(self.recorders.values()):
                     rec.check_health()
             time.sleep(self.check_interval_s)
-
-
-def main():
-    import argparse
-    parser = argparse.ArgumentParser(description="Run continuous recorder for a camera")
-    parser.add_argument("--camera", default="cam01", help="Camera ID (default: cam01)")
-    parser.add_argument("--url", default="rtsp://localhost:8554/cam01", help="RTSP URL or video file (default: rtsp://localhost:8554/cam01)")
-    parser.add_argument("--base-dir", default="data/continuous", help="Base directory for continuous segments (default: data/continuous)")
-    parser.add_argument("--segment-time", type=int, default=10, help="Segment length in seconds (default: 10)")
-    args = parser.parse_args()
-
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-
-    out_dir = Path(args.base_dir) / args.camera
-    print(f"\n============================================================")
-    print(f"Starting Continuous Recorder for '{args.camera}'")
-    print(f"  Source:       {args.url}")
-    print(f"  Destination:  {out_dir}")
-    print(f"  Segment Time: {args.segment_time}s")
-    print(f"Press Ctrl+C to stop.")
-    print(f"============================================================\n")
-
-    recorder = FFmpegRecorder(
-        camera_id=args.camera,
-        rtsp_url=args.url,
-        base_dir=args.base_dir,
-        segment_time_s=args.segment_time
-    )
-
-    recorder.start()
-    reported_completed = set()
-
-    try:
-        while True:
-            time.sleep(2.0)
-            recorder.check_health()
-            if out_dir.exists():
-                files = sorted(out_dir.glob("*.mkv"))
-                # Any segment before the latest active file is closed and completed
-                if len(files) > 1:
-                    for f in files[:-1]:
-                        if f.name not in reported_completed:
-                            reported_completed.add(f.name)
-                            size = f.stat().st_size
-                            print(f"  [Segment completed] {f.name} ({size / (1024*1024):.2f} MB / {size} bytes)")
-    except KeyboardInterrupt:
-        print("\nStopping recorder...")
-    finally:
-        recorder.stop()
-        if out_dir.exists():
-            for f in sorted(out_dir.glob("*.mkv")):
-                if f.name not in reported_completed:
-                    reported_completed.add(f.name)
-                    size = f.stat().st_size
-                    print(f"  [Segment completed] {f.name} ({size / (1024*1024):.2f} MB / {size} bytes)")
-        print("Recorder stopped cleanly.\n")
-
-
-if __name__ == "__main__":
-    main()
-
-

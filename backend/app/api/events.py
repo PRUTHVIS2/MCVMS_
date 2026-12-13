@@ -4,6 +4,7 @@ docs/08_API_AND_UI.md section 1, 2:
 - GET /events (filters: camera, zone, action, severity, status, date range, vehicle, part of a plate)
 - GET /events/{id}
 - GET /events/{id}/plate-crop
+- POST /events/{id}/pin (owner, admin only; keeps the clip from automatic deletion)
 - POST /events/{id}/ack (owner, admin, incharge)
 - POST /events/{id}/false-alarm (owner, admin only; incharge forbidden; requires reason)
 """
@@ -17,6 +18,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import require_access, require_admin
+from app.core.audit import log_audit
 from app.core.clock import Clock
 from app.core.db import get_db
 from app.models.user import UserOut
@@ -29,6 +31,10 @@ clock = Clock()
 
 class FalseAlarmRequest(BaseModel):
     reason: str = Field(..., min_length=1, description="Mandatory reason for marking false alarm")
+
+
+class PinRequest(BaseModel):
+    pinned: bool
 
 
 @router.get("", response_model=list[dict[str, Any]])
@@ -125,6 +131,34 @@ def mark_false_alarm(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 
+@router.post("/{event_id}/pin", response_model=dict[str, Any])
+def pin_event_clip(
+    event_id: str,
+    body: PinRequest,
+    current_user: Annotated[UserOut, Depends(require_admin)],
+    db: Annotated[sqlite3.Connection, Depends(get_db)]
+):
+    """Keep the clip of an event for good, or allow its automatic deletion again."""
+    event = get_event(event_id, current_user, db)
+    changed = db.execute(
+        "UPDATE clips SET pinned = ? WHERE id = ? AND status != 'expired'", (int(body.pinned), event["clip_id"])
+    ).rowcount
+    if not changed:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This event has no video to keep")
+    db.commit()  # the audit log may use another connection, which would wait for this one
+    log_audit(current_user.id, "pin_clip" if body.pinned else "unpin_clip", event_id)
+    return get_event(event_id, current_user, db)
+
+
+def _clip_missing(clip_status: str | None) -> HTTPException:
+    """404 with the reason, so nobody searches for a clip that was deleted on purpose."""
+    reasons = {
+        "expired": "The video was deleted because its storage time is over",
+        "failed": "The video could not be created because the recording is missing",
+    }
+    return HTTPException(status.HTTP_404_NOT_FOUND, reasons.get(clip_status or "", "The video file was not found"))
+
+
 def _stream_video_range(file_path: Path, range_header: str | None) -> StreamingResponse | FileResponse:
     file_size = file_path.stat().st_size
     if not range_header or not range_header.startswith("bytes="):
@@ -192,7 +226,7 @@ def get_event_clip(
     if not clip_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event has no clip")
 
-    clip_row = db.execute("SELECT path FROM clips WHERE id = ?", (clip_id,)).fetchone()
+    clip_row = db.execute("SELECT path, status FROM clips WHERE id = ?", (clip_id,)).fetchone()
     clip_path = Path(clip_row["path"]) if clip_row and clip_row["path"] else None
 
     if not clip_path or not clip_path.exists():
@@ -202,9 +236,11 @@ def get_event_clip(
             clip_path = matches[0]
 
     if not clip_path or not clip_path.exists():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Clip file not found: {clip_id}")
+        raise _clip_missing(clip_row["status"] if clip_row else None)
 
     range_header = request.headers.get("range")
+    if range_header is None or range_header.startswith("bytes=0-"):  # later parts belong to the same view
+        log_audit(current_user.id, "view_clip", event_id)
     return _stream_video_range(clip_path, range_header)
 
 

@@ -19,7 +19,8 @@ dependencies = [
     "cryptography",
     "python-ulid",
     "python-multipart",
-    "tzdata"
+    "tzdata",
+    "psutil"
 ]
 
 [tool.setuptools]

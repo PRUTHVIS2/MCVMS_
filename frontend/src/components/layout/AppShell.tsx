@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { ErrorBoundary } from './ErrorBoundary';
 import { AlertBell } from '../alerts/AlertBell';
 import { AlertsPage } from '../alerts/AlertsPage';
 import { EventsPage } from '../events/EventsPage';
@@ -14,9 +15,6 @@ type PageId =
   | 'wall'
   | 'events'
   | 'alerts'
-  | 'vehicles'
-  | 'review'
-  | 'registry'
   | 'setup'
   | 'system'
   | 'users';
@@ -26,7 +24,6 @@ interface NavItem {
   label: string;
   allowedRoles: Role[];
   resource?: Resource;
-  stepBadge?: string;
   icon: (props: { className?: string }) => React.JSX.Element;
 }
 
@@ -226,12 +223,6 @@ export const AppShell: React.FC = () => {
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
                     <span>{item.id === 'users' && user?.role !== 'owner' ? 'Audit Log' : item.label}</span>
                   </div>
-
-                  {item.stepBadge && !isActive && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono border border-slate-700/60">
-                      {item.stepBadge}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -251,45 +242,14 @@ export const AppShell: React.FC = () => {
               This account has no access yet. Ask the owner to assign cameras and pages.
             </p>
           )}
-          {activePage === 'wall' && <LiveWall />}
-          {activePage === 'events' && <EventsPage />}
-          {activePage === 'alerts' && <AlertsPage />}
-          {activePage === 'setup' && <SetupPage />}
-          {activePage === 'system' && <SystemPage />}
-          {activePage === 'users' && <UsersAuditPage />}
-
-          {activePage &&
-            activePage !== 'wall' &&
-            activePage !== 'events' &&
-            activePage !== 'alerts' &&
-            activePage !== 'setup' &&
-            activePage !== 'system' &&
-            activePage !== 'users' && (
-              <div className="flex flex-col items-center justify-center p-12 bg-slate-900/50 border border-slate-800 rounded-2xl text-center min-h-[400px]">
-                <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center text-amber-400 mb-3 border border-slate-700">
-                  <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-white">
-                  {NAV_ITEMS.find((n) => n.id === activePage)?.label}
-                </h3>
-                <p className="text-xs text-slate-400 max-w-md mt-2 leading-relaxed">
-                  This module will be activated in{' '}
-                  <span className="text-amber-400 font-semibold font-mono">
-                    {NAV_ITEMS.find((n) => n.id === activePage)?.stepBadge || 'an upcoming step'}
-                  </span>{' '}
-                  of PLAN.md. Use the <strong className="text-slate-200">Live Wall</strong> to monitor real-time video streams, zone boundaries, and detections.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActivePage('wall')}
-                  className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold rounded-lg border border-slate-700 transition-colors"
-                >
-                  Return to Live Wall
-                </button>
-              </div>
-            )}
+          <ErrorBoundary key={activePage}>
+            {activePage === 'wall' && <LiveWall />}
+            {activePage === 'events' && <EventsPage />}
+            {activePage === 'alerts' && <AlertsPage />}
+            {activePage === 'setup' && <SetupPage />}
+            {activePage === 'system' && <SystemPage />}
+            {activePage === 'users' && <UsersAuditPage />}
+          </ErrorBoundary>
         </main>
       </div>
     </div>

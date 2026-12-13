@@ -28,6 +28,8 @@ export interface Camera {
   width: number | null;
   height: number | null;
   fps: number | null;
+  /** Frames analysed per second; only on the System page, null while the camera is off. */
+  analysis_fps?: number | null;
   status: CameraStatus;
 }
 
@@ -132,6 +134,13 @@ export interface EventItem {
   vehicle_id?: number | null;
   sighting_id?: string | null;
   clip_id?: string | null;
+  clip_status?: 'pending' | 'ready' | 'needs_repair' | 'incomplete' | 'failed' | 'expired' | null;
+  clip_pinned?: number | boolean | null;
+  /** First and last moment in the video, epoch ms. */
+  clip_start_ts?: number | null;
+  clip_end_ts?: number | null;
+  clip_expires_at?: number | null;
+  clip_integrity?: 'ok' | 'corrupt' | 'missing' | null;
   dry_run?: boolean | number;
   ack_by?: string | null;
   ack_at?: number | null;
@@ -154,6 +163,14 @@ export interface GpuStats {
   memory_total_mb: number;
 }
 
+export interface PlateRate {
+  events: number;
+  read: number;
+  flagged: number;
+  unreadable: number;
+  read_rate: number | null;
+}
+
 export interface SystemHealth {
   status: string;
   timestamp: number;
@@ -170,10 +187,21 @@ export interface SystemHealth {
     reads?: number;
     errors?: number;
   };
-  plate_accuracy?: {
-    wrong_accepted_rate: number;
-    target: string;
+  plate_read_rate?: { days: number; cars_and_trucks: PlateRate; two_wheelers: PlateRate };
+  detector?: { status: 'idle' | 'ok' | 'off'; message: string };
+  storage?: {
+    level: 'ok' | 'warn' | 'clean' | 'emergency';
+    automatic_deletion: boolean;
+    clips: number;
+    clips_gb: number;
+    pinned: number;
+    kept_without_expiry: number;
+    waiting_for_acknowledge: number;
+    damaged: number;
+    last_deletion: { ts: number; what: string; reason: string; count: number; freed_mb: number } | null;
   };
+  startup_checks?: { name: string; status: 'ok' | 'warning'; message: string }[];
+  alert_latency_ms?: { count: number; p50: number | null; p95: number | null; max: number | null };
 }
 
 export interface AuditLogEntry {

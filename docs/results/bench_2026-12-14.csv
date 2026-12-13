@@ -1,0 +1,7 @@
+cameras,simulated,seconds,source_fps_min,analysis_fps_min,analysis_fps_mean,rule_fps_min,events,rule_to_alert_p50_ms,rule_to_alert_p95_ms,rule_to_alert_max_ms,frame_to_alert_p50_ms,frame_to_alert_p95_ms,frame_to_alert_max_ms,clips_ready,rule_to_clip_p50_s,rule_to_clip_p95_s,rule_to_clip_max_s,clip_end_to_ready_p95_s,event_end_busy_p95_ms,plate_reads_per_s,plate_queue_drops,cpu_percent_mean,ram_gb_max,gpu_percent_mean,gpu_mem_mb_max
+1,False,60.0,30.0,29.8,29.8,29.8,49,1.0,1.3,1.6,30,49,53,11,54.4,61.1,61.1,56.1,11.6,0.77,0,23.4,16.1,18.3,2416.0
+2,False,60.0,30.0,19.9,19.9,19.9,43,0.8,1.9,5.3,73,86,91,12,49.6,64.6,64.6,57.6,12.9,1.47,5,32.1,16.5,40.9,3418.0
+3,False,60.0,20.0,12.1,12.1,12.1,121,0.7,2.0,5.5,109,161,172,18,81.7,108.8,108.8,102.3,13.0,1.68,470,37.6,17.0,23.4,3289.0
+4,True,60.0,20.0,8.4,8.4,8.4,126,0.7,2.1,4.9,140,186,233,19,80.9,104.9,104.9,99.8,13.9,1.58,620,39.2,17.1,23.8,3514.0
+5,True,60.0,20.0,7.0,7.0,7.0,109,0.7,2.2,4.6,176,231,357,15,79.3,105.1,105.1,97.9,16.6,2.08,952,43.3,17.9,21.7,3025.0
+6,True,60.0,20.0,5.2,5.2,5.2,127,0.8,3.0,10.4,235,309,324,13,92.7,107.6,107.6,102.6,15.4,1.8,1594,44.8,18.0,27.0,3242.0

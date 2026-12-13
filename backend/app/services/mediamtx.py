@@ -38,6 +38,9 @@ class MediaMTXService:
         payload = {"source": rtsp_url}
 
         try:
+            current = requests.get(f"{self.api_url}/v3/config/paths/get/{path_name}", timeout=self.timeout)
+            if current.status_code == 200 and current.json().get("source") == rtsp_url:
+                return True  # nothing to change; a patch would restart the stream for everyone watching
             resp = requests.post(add_url, json=payload, timeout=self.timeout)
             if resp.status_code == 200:
                 logger.info("Successfully registered camera '%s' with MediaMTX (path: %s)", name, path_name)

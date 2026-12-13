@@ -7,6 +7,8 @@ runs/
 *.pt
 *.mp4
 *.mkv
+# Drawn test videos, no real footage; the tests need them
+!backend/tests/synthetic/*.mp4
 __pycache__/
 .pytest_cache/
 .ruff_cache/

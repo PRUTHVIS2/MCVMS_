@@ -156,7 +156,9 @@ export function getAttributeChips(track: Track): string[] {
 
   if (track.attributes) {
     for (const [key, attr] of Object.entries(track.attributes)) {
-      if (attr.state === 'known') {
+      if (key === 'heavy') {
+        if (attr.state === 'known' && attr.value) chips.push('heavy');
+      } else if (attr.state === 'known') {
         chips.push(`${attr.value}`);
       } else if (key === 'plate' && attr.value) {
         chips.push(`${attr.value} (plate not readable)`);

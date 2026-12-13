@@ -1,0 +1,24 @@
+{
+ "date": "2026-12-14",
+ "command": "python scripts/category_check.py ",
+ "settings": {
+  "category_vote_min_frames": 5,
+  "category_min_share": 0.6,
+  "track_lost_s": 2.0
+ },
+ "detector": "yolo11n.pt",
+ "passes": 62,
+ "matched": 62,
+ "final_category": {
+  "car -> bus": 4,
+  "car -> car": 31,
+  "car -> unknown": 1,
+  "truck -> car": 1,
+  "truck -> truck": 1,
+  "two_wheeler -> two_wheeler": 24
+ },
+ "light_vehicles": 60,
+ "light_vehicles_ever_heavy": 4,
+ "heavy_vehicles": 2,
+ "heavy_vehicles_ever_heavy": 1
+}
