@@ -5,6 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MCVMS - Video Management System</title>
+    <script>
+      // Before the first paint, so that light mode does not flash dark. Same key as src/utils/theme.ts
+      try {
+        if (localStorage.getItem('mcvms_theme') === 'light') document.documentElement.className = 'light';
+      } catch { /* storage is blocked: stay dark */ }
+    </script>
   </head>
   <body class="bg-slate-950 text-slate-100 antialiased">
     <div id="root"></div>

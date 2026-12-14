@@ -25,7 +25,7 @@ from app.pipeline.analyzer import Analyzer
 from app.plates.eligibility import build_regions
 from app.plates.worker import PlateResult, PlateSession, PlateWorker
 from app.recorder.clipper import Clipper
-from app.rules.engine import CompiledRule, CompiledZone, RuleEngine, RulesConfig
+from app.rules.engine import CompiledRule, CompiledZone, Decision, RuleEngine, RulesConfig
 from app.rules.models import RegisteredActionSpec
 from app.services.events import EventService
 from app.services.exemptions import is_calendar_exempt
@@ -151,6 +151,9 @@ class CameraRuntime:
         self.zones = zones or {}
         self.engine = RuleEngine(rules=self.rules, zones=self.zones, cfg=self.rules_config)
 
+        # Ends of events whose rule was changed. Only on_tracked_frame and stop write events, so they pick these up.
+        self._ended_by_reload: list[Decision] = []
+
         self.last_frame_ts: int = 0
         self.last_track_broadcast_ms: int = 0
         track_hz = float(config.analysis.get("track_broadcast_hz", 25))
@@ -181,7 +184,9 @@ class CameraRuntime:
         with self._lock:
             self.rules = rules
             self.zones = zones
-            self.engine = RuleEngine(rules=rules, zones=zones, cfg=self.rules_config)
+            engine = RuleEngine(rules=rules, zones=zones, cfg=self.rules_config)
+            self._ended_by_reload += engine.take_over(self.engine, self.last_frame_ts or self.clock.now_ms())
+            self.engine = engine
             logger.info(
                 f"CameraRuntime({self.camera_id}) hot-reloaded: {len(rules)} rules, {len(zones)} zones"
             )
@@ -334,7 +339,8 @@ class CameraRuntime:
         with self._lock:
             self._update_categories(frame)
             attrs = self.attr_store.all_attrs()
-            decisions = self.engine.step(
+            decisions, self._ended_by_reload = self._ended_by_reload, []
+            decisions += self.engine.step(
                 frame=frame,
                 attrs=attrs,
                 now_ms=now_ms,
@@ -392,7 +398,7 @@ class CameraRuntime:
                 "camera_id": self.camera_id,
                 "ts_ms": now_ms,
                 "frame_ts_ms": frame.ts_ms,
-                "lag_ms": max(0, now_ms - frame.ts_ms),
+                "lag_ms": max(0, self.clock.now_ms() - frame.ts_ms),
                 "frame_size": [w, h],
                 "tracks": tracks_payload,
             })
@@ -415,7 +421,8 @@ class CameraRuntime:
         conn = get_connection()
 
         with self._lock:
-            flush_decisions = self.engine.flush(now_ms)
+            flush_decisions, self._ended_by_reload = self._ended_by_reload, []
+            flush_decisions += self.engine.flush(now_ms)
             rules_by_id = {r.id: r.spec for r in self.rules}
 
         for dec in flush_decisions:

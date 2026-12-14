@@ -330,7 +330,7 @@ export const ZoneCanvas: React.FC<ZoneCanvasProps> = ({
           className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded border shadow-sm ${
             kind === 'special'
               ? 'bg-amber-500/90 text-slate-950 border-amber-400'
-              : 'bg-blue-600/90 text-white border-blue-500'
+              : 'bg-blue-600/90 text-on-solid border-blue-500'
           }`}
         >
           {kind} Zone ({shape})

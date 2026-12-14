@@ -102,7 +102,11 @@ export interface Alert {
   level: AlertSeverity;
   message: string;
   status: AlertStatus;
+  /** Newest time; an open alert that repeats stays one row. */
   created_at: number;
+  /** First time; missing for alerts that repeated before this was stored. */
+  first_at?: number | null;
+  count?: number;
   opened_at?: number;
   updated_at?: number;
   acked_at?: number;
@@ -337,30 +341,3 @@ export interface CalendarExemption {
   created_by?: string | null;
   created_at: number;
 }
-
-export interface DryRunDecision {
-  kind: string;
-  track_id: number;
-  ts_ms: number;
-  confidence: number;
-  evidence: Record<string, any>;
-  dry_run: boolean;
-}
-
-export interface DryRunResponse {
-  action_id: string;
-  rule_name: string;
-  total_frames_processed: number;
-  decisions_count: number;
-  decisions: DryRunDecision[];
-}
-
-export interface SampleClip {
-  id: string;
-  name: string;
-  path: string;
-  category: string;
-}
-
-
-

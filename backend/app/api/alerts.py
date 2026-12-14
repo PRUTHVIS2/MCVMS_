@@ -13,8 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.api.dependencies import require_access, require_admin
+from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.models.user import UserOut
 from app.services.alerts import AlertService
 
@@ -65,7 +66,10 @@ def acknowledge_alert(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Camera access forbidden")
     try:
         now_ms = clock.now_ms()
-        return alert_service.acknowledge_alert(alert_id, current_user.id, now_ms, db)
+        begin_write(db)
+        updated = alert_service.acknowledge_alert(alert_id, current_user.id, now_ms, db)
+        log_audit(current_user.id, "alert_ack", alert_id, conn=db)
+        return updated
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
     except Exception as e:  # noqa: BLE001
@@ -82,7 +86,8 @@ def dismiss_alert(
     """Dismiss an alert. Permitted for owner, admin only (incharge forbidden; reason mandatory)."""
     try:
         now_ms = clock.now_ms()
-        return alert_service.dismiss_alert(
+        begin_write(db)
+        updated = alert_service.dismiss_alert(
             alert_id=alert_id,
             user_id=current_user.id,
             reason=body.reason,
@@ -90,6 +95,8 @@ def dismiss_alert(
             role=current_user.role,
             db_conn=db
         )
+        log_audit(current_user.id, "alert_dismiss", alert_id, {"reason": body.reason.strip()}, conn=db)
+        return updated
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
     except PermissionError as e:

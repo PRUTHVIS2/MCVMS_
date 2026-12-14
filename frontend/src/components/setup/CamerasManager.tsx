@@ -207,7 +207,7 @@ export const CamerasManager: React.FC = () => {
       </div>
 
       {/* Global alert messages */}
-      {message && (
+      {message && !deletingCamera && (
         <div
           className={`p-4 rounded-xl text-xs font-medium border flex items-center justify-between ${
             message.type === 'success'
@@ -286,7 +286,7 @@ export const CamerasManager: React.FC = () => {
                           Resolution:{' '}
                           {cam.width && cam.height
                             ? `${cam.width}×${cam.height} @ ${cam.fps ?? 0}fps`
-                            : 'Unprobed / Offline'}
+                            : cam.status === 'online' ? 'Reading…' : 'Unprobed / Offline'}
                         </span>
                       </div>
                     </div>
@@ -351,7 +351,10 @@ export const CamerasManager: React.FC = () => {
                     {/* Delete Button */}
                     <button
                       type="button"
-                      onClick={() => setDeletingCamera(cam)}
+                      onClick={() => {
+                        setMessage(null);
+                        setDeletingCamera(cam);
+                      }}
                       className="px-3 py-1.5 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/50 text-rose-300 text-xs font-semibold rounded-lg transition-all flex items-center space-x-1"
                       data-testid={`delete-camera-${cam.id}`}
                     >
@@ -643,8 +646,13 @@ export const CamerasManager: React.FC = () => {
             <div className="text-center space-y-2">
               <h3 className="text-base font-bold text-white">Delete Camera '{deletingCamera.name}'?</h3>
               <p className="text-xs text-rose-300 leading-relaxed bg-rose-950/30 p-3 rounded-xl border border-rose-900/40">
-                Warning: Deleting this camera will cascade-delete all defined zones, registered actions/rules, and alerts attached to it. This action cannot be undone.
+                Warning: Deleting this camera will cascade-delete all defined zones, registered actions/rules, events and alerts attached to it. Recorded videos stay on the disk until their storage time is over, but can no longer be opened here. This action cannot be undone.
               </p>
+              {message?.type === 'error' && (
+                <p role="alert" className="text-xs text-red-200 bg-red-950/80 border border-red-800 p-2.5 rounded-lg">
+                  {message.text}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-center space-x-3 pt-2">
@@ -659,7 +667,7 @@ export const CamerasManager: React.FC = () => {
                 type="button"
                 onClick={handleDeleteCamera}
                 disabled={actionLoading}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-600/20 disabled:opacity-50"
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-on-solid text-xs font-bold rounded-xl shadow-md shadow-rose-600/20 disabled:opacity-50"
                 data-testid="confirm-delete-camera"
               >
                 {actionLoading ? 'Deleting…' : 'Yes, Delete Camera'}

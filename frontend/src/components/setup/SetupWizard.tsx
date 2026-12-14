@@ -10,8 +10,8 @@ import type {
   ZoneKind,
   ZoneShape,
 } from '../../types';
+import { cameraToStartWith, rememberCamera } from '../../utils/lastCamera';
 import { flipDirection, validateZonePoints } from '../../utils/geometry';
-import { DryRunTimeline } from './DryRunTimeline';
 import { RuleBuilder } from './RuleBuilder';
 import { ZoneCanvas } from './ZoneCanvas';
 
@@ -19,7 +19,7 @@ interface SetupWizardProps {
   onCompleted?: () => void;
 }
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 1 | 2 | 3;
 
 export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
   const { cameras, refreshCameras } = useCameras();
@@ -83,16 +83,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
     },
   });
 
-  // Step 4: Dry Run & Arm
   const [isSavingRule, setIsSavingRule] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Select first camera if available
   useEffect(() => {
     if (cameras.length > 0 && !selectedCameraId) {
-      setSelectedCameraId(cameras[0].id);
-      setFeatureVehicles(cameras[0].features?.vehicles ?? true);
-      setFeatureIdCheck(cameras[0].features?.id_check ?? false);
+      const first = cameraToStartWith(cameras);
+      setSelectedCameraId(first.id);
+      setFeatureVehicles(first.features?.vehicles ?? true);
+      setFeatureIdCheck(first.features?.id_check ?? false);
     }
   }, [cameras, selectedCameraId]);
 
@@ -120,6 +120,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
 
   const handleCameraChange = (camId: string) => {
     setSelectedCameraId(camId);
+    rememberCamera(camId);
     const cam = cameras.find((c) => c.id === camId);
     if (cam) {
       setFeatureVehicles(cam.features?.vehicles ?? true);
@@ -229,7 +230,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
           <div>
             <h2 className="text-base font-bold text-white tracking-wide">Camera &amp; Zone Setup Wizard</h2>
             <p className="text-xs text-slate-400">
-              Configure camera placement, draw normal/special zones, registered actions, and dry-run simulation
+              Configure camera placement, draw normal/special zones, and add alert rules
             </p>
           </div>
         </div>
@@ -240,7 +241,6 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
             { num: 1, label: 'Features' },
             { num: 2, label: 'Draw Zone' },
             { num: 3, label: 'Rule Builder' },
-            { num: 4, label: 'Dry Run & Arm' },
           ].map((s) => {
             const isActive = currentStep === s.num;
             const isCompleted = currentStep > s.num;
@@ -618,75 +618,39 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ onCompleted }) => {
                   ← Back to Zone Drawing
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(4)}
-                  className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 transition-all"
-                  data-testid="btn-next-step-3"
-                >
-                  Proceed to Dry Run &amp; Arm →
-                </button>
+                <div className="flex items-center space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveRule(false)}
+                    disabled={isSavingRule}
+                    className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition-all"
+                    data-testid="btn-save-paused"
+                  >
+                    Save as Paused (Inactive)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSaveRule(true)}
+                    disabled={isSavingRule}
+                    className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-on-solid text-xs font-bold rounded-xl shadow-md shadow-emerald-600/25 transition-all flex items-center space-x-2"
+                    data-testid="btn-save-and-arm"
+                  >
+                    {isSavingRule ? (
+                      <>
+                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <span>Arming...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>⚡ Save and Arm Rule (Active)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </>
           )}
-        </div>
-      )}
-
-      {/* STEP 4: Dry Run & Arm */}
-      {currentStep === 4 && (
-        <div className="space-y-6" data-testid="wizard-step-4">
-          <DryRunTimeline
-            zoneId={savedZone?.id || 'draft_zone'}
-            spec={spec}
-            onDryRunComplete={() => {
-              setStatusMessage({
-                type: 'success',
-                text: 'Dry run completed successfully with timeline markers.',
-              });
-            }}
-          />
-
-          {/* Action Arm Buttons */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={() => setCurrentStep(3)}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg"
-            >
-              ← Edit Rule Conditions
-            </button>
-
-            <div className="flex items-center space-x-3">
-              <button
-                type="button"
-                onClick={() => handleSaveRule(false)}
-                disabled={isSavingRule}
-                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition-all"
-                data-testid="btn-save-paused"
-              >
-                Save as Paused (Inactive)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSaveRule(true)}
-                disabled={isSavingRule}
-                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/25 transition-all flex items-center space-x-2"
-                data-testid="btn-save-and-arm"
-              >
-                {isSavingRule ? (
-                  <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Arming...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>⚡ Save and Arm Rule (Active)</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>

@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.api.dependencies import require_admin
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.models.user import UserOut
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
@@ -122,6 +122,7 @@ def create_calendar_exemption(
     exemption_id = str(ulid.ULID())
     now = Clock().now_ms()
 
+    begin_write(db)
     db.execute(
         """
         INSERT INTO calendar_exemptions (id, label, date_from, date_to, scope, action_id, camera_id, created_by, created_at)
@@ -141,6 +142,7 @@ def create_calendar_exemption(
     )
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="calendar_exemption_created",
         target=exemption_id,
@@ -175,9 +177,11 @@ def delete_calendar_exemption(
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Calendar exemption not found")
 
+    begin_write(db)
     db.execute("DELETE FROM calendar_exemptions WHERE id = ?", (exemption_id,))
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="calendar_exemption_deleted",
         target=exemption_id,

@@ -1,1 +1,102 @@
 @import "tailwindcss";
+
+/*
+ * The components are written for the dark theme. Light mode (class "light" on <html>) gives the same colour names other
+ * values. Text colours have names of their own (--text-color-*), so that a button can stay amber while amber text gets darker.
+ */
+@theme {
+  --color-on-solid: #ffffff; /* text on a red, green or blue button, the same in both modes */
+  --text-color-white: var(--color-white);
+  --text-color-slate-100: var(--color-slate-100);
+  --text-color-slate-200: var(--color-slate-200);
+  --text-color-slate-300: var(--color-slate-300);
+  --text-color-slate-400: var(--color-slate-400);
+  --text-color-slate-500: var(--color-slate-500);
+  --text-color-slate-600: var(--color-slate-600);
+  --text-color-slate-700: var(--color-slate-700);
+  --text-color-slate-950: var(--color-slate-950);
+  --text-color-amber-200: var(--color-amber-200);
+  --text-color-amber-300: var(--color-amber-300);
+  --text-color-amber-400: var(--color-amber-400);
+  --text-color-amber-500: var(--color-amber-500);
+  --text-color-red-200: var(--color-red-200);
+  --text-color-red-300: var(--color-red-300);
+  --text-color-red-400: var(--color-red-400);
+  --text-color-rose-300: var(--color-rose-300);
+  --text-color-rose-400: var(--color-rose-400);
+  --text-color-emerald-300: var(--color-emerald-300);
+  --text-color-emerald-400: var(--color-emerald-400);
+  --text-color-blue-200: var(--color-blue-200);
+  --text-color-blue-300: var(--color-blue-300);
+  --text-color-blue-400: var(--color-blue-400);
+  --text-color-blue-500: var(--color-blue-500);
+  --text-color-purple-300: var(--color-purple-300);
+  --text-color-purple-400: var(--color-purple-400);
+  --text-color-indigo-400: var(--color-indigo-400);
+}
+
+html.light {
+  --color-slate-950: #f1f5f9;
+  --color-slate-900: #ffffff;
+  --color-slate-800: #e2e8f0;
+  --color-slate-700: #cbd5e1;
+  --color-amber-950: #fef3c7;
+  --color-amber-900: #fde68a;
+  --color-amber-800: #fcd34d;
+  --color-amber-700: #f59e0b;
+  --color-red-950: #fee2e2;
+  --color-red-900: #fecaca;
+  --color-red-800: #fca5a5;
+  --color-red-700: #f87171;
+  --color-rose-950: #ffe4e6;
+  --color-rose-900: #fecdd3;
+  --color-rose-800: #fda4af;
+  --color-emerald-950: #d1fae5;
+  --color-emerald-900: #a7f3d0;
+  --color-emerald-800: #6ee7b7;
+  --color-blue-950: #dbeafe;
+  --color-blue-900: #bfdbfe;
+  --color-blue-800: #93c5fd;
+  --color-blue-700: #60a5fa;
+  --color-purple-950: #f3e8ff;
+  --color-purple-900: #e9d5ff;
+  --color-purple-800: #d8b4fe;
+  --color-purple-700: #c084fc;
+
+  --text-color-white: #0f172a;
+  --text-color-slate-100: #0f172a;
+  --text-color-slate-200: #1e293b;
+  --text-color-slate-300: #334155;
+  --text-color-slate-400: #475569;
+  --text-color-slate-500: #566579;
+  --text-color-slate-600: #64748b;
+  --text-color-slate-700: #94a3b8;
+  --text-color-slate-950: #020617; /* on amber buttons */
+  --text-color-amber-200: #78350f;
+  --text-color-amber-300: #92400e;
+  --text-color-amber-400: #853d0e;
+  --text-color-amber-500: #b45309;
+  --text-color-red-200: #991b1b;
+  --text-color-red-300: #991b1b;
+  --text-color-red-400: #991b1b;
+  --text-color-rose-300: #9f1239;
+  --text-color-rose-400: #be123c;
+  --text-color-emerald-300: #065f46;
+  --text-color-emerald-400: #047857;
+  --text-color-blue-200: #1e40af;
+  --text-color-blue-300: #1e40af;
+  --text-color-blue-400: #1e40af;
+  --text-color-blue-500: #1d4ed8;
+  --text-color-purple-300: #6b21a8;
+  --text-color-purple-400: #7e22ce;
+  --text-color-indigo-400: #4338ca;
+}
+
+/* Messages on the black video area keep the colours of the dark theme */
+html.light .on-video {
+  --color-slate-700: #314158;
+  --color-slate-800: #1d293d;
+  --text-color-slate-300: #cad5e2;
+  --text-color-slate-400: #90a1b9;
+  --text-color-slate-500: #62748e;
+}

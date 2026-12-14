@@ -487,6 +487,10 @@ export const RuleBuilder: React.FC<RuleBuilderProps> = ({
                 );
               })}
             </div>
+            <p className="text-[11px] text-slate-400 mt-1.5" data-testid="severity-video-note">
+              The severity also sets the video length: {spec.response.pre_roll_s ?? 0} s before and{' '}
+              {spec.response.hold_s ?? 0} s after the event.
+            </p>
           </div>
         </div>
       </div>

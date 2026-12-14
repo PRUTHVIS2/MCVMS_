@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from app.api.dependencies import require_access, require_admin
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.models.user import UserOut
 from app.services.events import EventService
 
@@ -95,8 +95,10 @@ def acknowledge_event(
     """Acknowledge an open event. Permitted for owner, admin, and incharge on an assigned camera."""
     get_event(event_id, current_user, db)
     try:
-        now_ms = clock.now_ms()
-        return event_service.acknowledge_event(event_id, current_user.id, now_ms, db)
+        begin_write(db)
+        updated = event_service.acknowledge_event(event_id, current_user.id, clock.now_ms(), db)
+        log_audit(current_user.id, "event_ack", event_id, conn=db)
+        return updated
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     except Exception as e:  # noqa: BLE001
@@ -113,7 +115,8 @@ def mark_false_alarm(
     """Mark an event as a false alarm. Permitted for owner, admin only (incharge forbidden)."""
     try:
         now_ms = clock.now_ms()
-        return event_service.mark_false_alarm(
+        begin_write(db)
+        updated = event_service.mark_false_alarm(
             event_id=event_id,
             user_id=current_user.id,
             reason=body.reason,
@@ -121,6 +124,8 @@ def mark_false_alarm(
             role=current_user.role,
             db_conn=db
         )
+        log_audit(current_user.id, "event_false_alarm", event_id, {"reason": body.reason.strip()}, conn=db)
+        return updated
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     except PermissionError as e:
@@ -140,6 +145,7 @@ def pin_event_clip(
 ):
     """Keep the clip of an event for good, or allow its automatic deletion again."""
     event = get_event(event_id, current_user, db)
+    begin_write(db)
     changed = db.execute(
         "UPDATE clips SET pinned = ? WHERE id = ? AND status != 'expired'", (int(body.pinned), event["clip_id"])
     ).rowcount

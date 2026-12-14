@@ -2122,3 +2122,32 @@ Clean copy, installed with the commands of the README in new environments: `376 
   - `npm audit` reports 5 problems in development tools (vite, vitest and parts of them); not changed.
 - **6. Human checkpoint (PLAN.md):** Step 15: run the benchmark; read the numbers; state honestly whether the targets in docs/01 s5 are met. Step 16: rehearse the demo from the script on a clean start.
 - **Change after the report (2026-12-14):** the human asked to remove the privacy checklist and "About accuracy" from the System page. The tests of these two sections were replaced by a check that they are gone.
+
+### After Step 16: bugs from the human's browser test, dry run removed (2026-12-14)
+- **Asked for by the human:** "fix the bugs. and also remove the dry run part while building a rule".
+- **1. Fixed:**
+  - Deleting a camera failed and left it without analysis. Now deleted completely (238 ms in the browser check).
+  - Acknowledge, false alarm and dismiss are in the audit log, with the reason.
+  - In-charge no longer sees "Mark False Alarm". Errors appear inside the dialog.
+  - Live boxes follow the vehicles (numbers below).
+  - The trigger picture is taken at the trigger. The vehicle was in all 7 new test clips.
+  - Demo videos start 2 s before the trigger (needs a new `seed_demo`).
+  - Holiday dates, event details, alerts and audit entries are in plain text; one date format; no sideways scrollbar.
+  - The audit log hides automatic deletions at first. System Health shows the features. A new camera shows its size without "Test Stream".
+  - The event of 01:53:11 had no video because its rule was edited 3 s after it started. Such events now end and get their video.
+  - Confusing points: the wizard opens on the last used camera; the severity says which video length it sets; empty reasons are explained; repeated alerts show count and first time; events keep the name of a deleted zone.
+  - Found while checking: a login could fail with "database is locked" while a camera stored an event.
+- **2. Removed:** the dry run step, its page part and two endpoints. The wizard has three steps.
+- **3. Boxes against the picture in real Chrome, one test clip, before and after:** objects without a box 162 of 495 -> 8 of 498; boxes without an object 305 of 879 -> 48 of 905; median overlap 0.43 -> 0.87.
+- **4. Tests:** 14 new in `tests/test_ui_report_fixes.py`. The permission test lost the line of the two removed endpoints; the wizard browser tests now check that no dry run is shown.
+
+```
+backend> pytest -q
+391 passed, 8 warnings in 87.77s (0:01:27)
+frontend> npx tsc -b; npx vitest run; npx playwright test
+ Test Files  22 passed (22)
+      Tests  136 passed (136)
+  12 passed (4.2s)
+```
+- **5. Limits:** old clips keep their old trigger picture. Alerts repeated before migration 5 have no first time. The box numbers come from one clip and one camera.
+- **Light mode (asked for by the human, 2026-12-14):** switch in the top bar, remembered by the browser, dark stays the default. Checked by pictures of all pages. Frontend tests afterwards: vitest `137 passed (137)`, Playwright `13 passed (3.4s)`. The backend was not changed.

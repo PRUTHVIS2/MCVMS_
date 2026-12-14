@@ -3,6 +3,9 @@ import { useCameras } from '../../context/CamerasContext';
 import { api } from '../../services/api';
 import type { CalendarExemption } from '../../types';
 
+/** 2026-12-25 as 25/12/2026, as in the rule builder. */
+const formatDay = (iso: string): string => iso.split('-').reverse().join('/');
+
 export const CalendarExemptionsEditor: React.FC = () => {
   const { cameras } = useCameras();
   const [exemptions, setExemptions] = useState<CalendarExemption[]>([]);
@@ -37,6 +40,11 @@ export const CalendarExemptionsEditor: React.FC = () => {
     e.preventDefault();
     if (!label.trim() || !dateFrom || !dateTo) {
       setMessage({ type: 'error', text: 'Label, Date From, and Date To are required.' });
+      return;
+    }
+
+    if (dateTo < dateFrom) {
+      setMessage({ type: 'error', text: 'The end date is before the start date.' });
       return;
     }
 
@@ -211,13 +219,13 @@ export const CalendarExemptionsEditor: React.FC = () => {
                   <tr key={ex.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="px-4 py-3 font-semibold text-slate-200">{ex.label}</td>
                     <td className="px-4 py-3 font-mono text-slate-300">
-                      {ex.date_from} → {ex.date_to}
+                      {formatDay(ex.date_from)} → {formatDay(ex.date_to)}
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-amber-400">
                         {ex.scope}
                       </span>
-                      {ex.camera_id && <span className="text-slate-400 ml-1.5">({ex.camera_id})</span>}
+                      {ex.camera_id && <span className="text-slate-400 ml-1.5">({cameras.find((c) => c.id === ex.camera_id)?.name ?? ex.camera_id})</span>}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

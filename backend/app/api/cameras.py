@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.api.dependencies import require_access, require_admin, require_incharge
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.core.security import decrypt_url, encrypt_url
 from app.models.user import UserOut
 from app.services.mediamtx import mediamtx_service, sanitize_path_name
@@ -145,6 +145,7 @@ def create_camera(
     enc_url = encrypt_url(cam.rtsp_url)
     features_json = json.dumps(cam.features)
 
+    begin_write(db)
     db.execute(
         "INSERT INTO cameras (id, name, rtsp_url_enc, enabled, features_json, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (cam_id, cam.name, enc_url, 1, features_json, "unknown", Clock().now_ms())
@@ -154,6 +155,7 @@ def create_camera(
     mediamtx_service.sync_camera(cam.name, cam.rtsp_url)
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="camera_created",
         target=cam_id,
@@ -196,6 +198,7 @@ def update_camera(
     new_features = json.dumps(update.features) if update.features is not None else row["features_json"]
     new_enabled = int(update.enabled) if update.enabled is not None else row["enabled"]
 
+    begin_write(db)
     db.execute(
         "UPDATE cameras SET name = ?, rtsp_url_enc = ?, features_json = ?, enabled = ? WHERE id = ?",
         (new_name, new_rtsp_enc, new_features, new_enabled, cam_id)
@@ -214,6 +217,7 @@ def update_camera(
     reload_camera_rules(cam_id, db)
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="camera_updated",
         target=cam_id,
@@ -233,6 +237,22 @@ def update_camera(
     )
 
 
+def _delete_camera_rows(db: sqlite3.Connection, cam_id: str) -> None:
+    """Delete a camera and everything that points to it, children first. The videos stay until their time is over."""
+    of_events = "SELECT id FROM events WHERE camera_id = ?"
+    of_zones = "SELECT id FROM zones WHERE camera_id = ?"
+    db.execute(f"DELETE FROM alerts WHERE event_id IN ({of_events}) OR (target_type = 'camera' AND target_id = ?)",
+               (cam_id, cam_id))
+    db.execute("DELETE FROM events WHERE camera_id = ?", (cam_id,))
+    of_rules = f"SELECT id FROM registered_actions WHERE zone_id IN ({of_zones})"
+    db.execute(f"UPDATE events SET action_id = NULL WHERE action_id IN ({of_rules})", (cam_id,))
+    db.execute(f"DELETE FROM calendar_exemptions WHERE camera_id = ? OR action_id IN ({of_rules})", (cam_id, cam_id))
+    db.execute(f"DELETE FROM registered_actions WHERE zone_id IN ({of_zones})", (cam_id,))
+    db.execute("DELETE FROM zones WHERE camera_id = ?", (cam_id,))
+    db.execute("DELETE FROM user_cameras WHERE camera_id = ?", (cam_id,))
+    db.execute("DELETE FROM cameras WHERE id = ?", (cam_id,))
+
+
 @router.delete("/{cam_id}")
 def delete_camera(
     cam_id: str,
@@ -243,37 +263,24 @@ def delete_camera(
     if not row:
         raise HTTPException(status_code=404, detail="Camera not found")
 
+    # The database first: if this fails, the camera simply goes on working.
+    begin_write(db)
+    _delete_camera_rows(db, cam_id)
+    log_audit(conn=db, user_id=current_user.id, action="camera_deleted", target=cam_id, detail={"name": row["name"]})
+    db.commit()
+
+    mediamtx_service.remove_camera(row["name"])
     from app.pipeline.camera_runtime import get_runtime, unregister_runtime
     rt = get_runtime(cam_id)
     if rt:
         try:
             rt.stop()
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"Error stopping runtime {cam_id}: {e}")
+        except Exception as e:  # noqa: BLE001 - the camera monitor stops it as well
+            logger.warning("Could not stop the analysis of deleted camera %s: %s", cam_id, type(e).__name__)
         unregister_runtime(cam_id)
-
-    # Delete dependent relations
-    mediamtx_service.remove_camera(row["name"])
-    db.execute("DELETE FROM alerts WHERE target_id = ? AND target_type = 'camera'", (cam_id,))
-    db.execute("DELETE FROM events WHERE camera_id = ?", (cam_id,))
-    db.execute("DELETE FROM calendar_exemptions WHERE camera_id = ?", (cam_id,))
-    zone_ids = [z["id"] for z in db.execute("SELECT id FROM zones WHERE camera_id = ?", (cam_id,)).fetchall()]
-    for zid in zone_ids:
-        action_rows = db.execute("SELECT id FROM registered_actions WHERE zone_id = ?", (zid,)).fetchall()
-        for r in action_rows:
-            db.execute("UPDATE events SET action_id = NULL WHERE action_id = ?", (r["id"],))
-            db.execute("DELETE FROM calendar_exemptions WHERE action_id = ?", (r["id"],))
-        db.execute("DELETE FROM registered_actions WHERE zone_id = ?", (zid,))
-    db.execute("DELETE FROM zones WHERE camera_id = ?", (cam_id,))
-    db.execute("DELETE FROM user_cameras WHERE camera_id = ?", (cam_id,))
-    db.execute("DELETE FROM cameras WHERE id = ?", (cam_id,))
-
-    log_audit(
-        user_id=current_user.id,
-        action="camera_deleted",
-        target=cam_id,
-        detail={"name": row["name"]}
-    )
+        # The analysis may have stored an event between the deletion and its stop.
+        begin_write(db)
+        _delete_camera_rows(db, cam_id)
 
     return {"status": "deleted", "id": cam_id}
 
@@ -291,7 +298,7 @@ def test_camera(
     url = decrypt_url(row["rtsp_url_enc"])
     from app.sources.rtsp import _set_rtsp_tcp_env
     _set_rtsp_tcp_env()
-    cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
+    cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)  # can take seconds, so the write transaction starts after it
 
     if not cap.isOpened():
         return {"status": "failed", "reason": "Could not open stream"}
@@ -306,6 +313,7 @@ def test_camera(
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
     cap.release()
 
+    begin_write(db)
     db.execute("UPDATE cameras SET width=?, height=?, fps=?, status=? WHERE id=?", (width, height, fps, "online", cam_id))
 
     return {"status": "ok", "width": width, "height": height, "fps": fps}

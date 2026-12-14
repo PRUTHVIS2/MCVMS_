@@ -40,6 +40,16 @@ def get_connection() -> sqlite3.Connection:
         local.conn = conn
     return local.conn
 
+def begin_write(conn: sqlite3.Connection) -> None:
+    """Start a write transaction in a request that has already read something.
+
+    WHY: `get_db` opens a transaction that only reads at first. If a camera stores an event before the request writes,
+    SQLite refuses the write at once ("database is locked"), without waiting. This ends the read and queues for writing.
+    """
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+
 def get_db() -> Generator[sqlite3.Connection, None, None]:
     conn = get_connection()
     started_tx = False

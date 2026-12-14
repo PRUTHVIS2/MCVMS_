@@ -11,7 +11,7 @@ import {
   normalizeDateInput,
   normalizeTimeInput,
 } from '../../utils/date';
-import { getPlateInfo, getSubjectEntries } from '../../utils/plate';
+import { getPlateInfo, getSubjectDetails } from '../../utils/plate';
 import { EventDetailDrawer } from './EventDetailDrawer';
 
 const PLATE_SEARCH_DEBOUNCE_MS = 300;
@@ -513,7 +513,7 @@ export const EventsPage: React.FC = () => {
               <tbody className="divide-y divide-slate-800/60">
                 {filteredEvents.map((ev) => {
                   const subjectSummary =
-                    getSubjectEntries(ev.subject)
+                    getSubjectDetails(ev.subject)
                       .map(([k, v]) => `${k}: ${v}`)
                       .join(', ') || '—';
                   const plate = getPlateInfo(ev.subject);

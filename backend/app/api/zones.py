@@ -18,7 +18,7 @@ from pydantic import BaseModel, ValidationError
 from app.api.dependencies import require_access, require_admin
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.models.user import UserOut
 from app.pipeline.camera_runtime import reload_camera_rules
 from app.rules.models import ZoneSpec
@@ -124,6 +124,7 @@ def create_zone(
     zone_id = str(ulid.ULID())
     now = Clock().now_ms()
 
+    begin_write(db)
     db.execute(
         """
         INSERT INTO zones (id, camera_id, name, kind, shape, points_json, direction, is_read_area, enabled, created_at, updated_at)
@@ -145,6 +146,7 @@ def create_zone(
     )
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="zone_created",
         target=zone_id,
@@ -243,6 +245,7 @@ def update_zone(
         warning = "Zone shape modified while registered actions exist. Re-running dry run is recommended."
 
     now = Clock().now_ms()
+    begin_write(db)
     db.execute(
         """
         UPDATE zones
@@ -263,6 +266,7 @@ def update_zone(
     )
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="zone_updated",
         target=zone_id,
@@ -302,6 +306,7 @@ def delete_zone(
 
     camera_id = row["camera_id"]
 
+    begin_write(db)
     # Delete any registered actions attached to this zone
     action_rows = db.execute("SELECT id FROM registered_actions WHERE zone_id = ?", (zone_id,)).fetchall()
     deleted_action_ids = [r["id"] for r in action_rows]
@@ -314,6 +319,7 @@ def delete_zone(
     db.execute("DELETE FROM zones WHERE id = ?", (zone_id,))
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="zone_deleted",
         target=zone_id,

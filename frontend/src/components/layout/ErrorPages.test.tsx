@@ -58,6 +58,16 @@ describe('error pages', () => {
     await expect(api.getSystemHealth()).rejects.toEqual(new ApiError('Camera not found', 404));
   });
 
+  it('does not blame a missing server when the server had an error, and reads input errors aloud', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Internal Server Error', { status: 500 }));
+    await expect(api.deleteCamera('c')).rejects.toThrow('internal error (500)');
+    const detail = [{ type: 'value_error', loc: ['body'], msg: 'Value error, The end is before the start' }];
+    fetch.mockResolvedValue(new Response(JSON.stringify({ detail }), { status: 422 }));
+    await expect(api.listUsers()).rejects.toThrow(/^The end is before the start$/);
+    fetch.mockResolvedValue(new Response(JSON.stringify({ detail: { code: 'x', message: 'Name is taken' } }), { status: 409 }));
+    await expect(api.listUsers()).rejects.toThrow(/^Name is taken$/);
+  });
+
   it('reports an expired login once the server refuses it, but not for a wrong password', async () => {
     const signedOut = vi.fn();
     window.addEventListener(UNAUTHORIZED_EVENT, signedOut);

@@ -63,4 +63,12 @@ describe('UsersAuditPage Component', () => {
       expect(screen.getByText(/127\.0\.0\.1/)).toBeInTheDocument();
     });
   });
+
+  it('shows only what people did at first, and the system entries on request', async () => {
+    render(<UsersAuditPage />);
+    fireEvent.click(screen.getByText('Audit Log Feed'));
+    await waitFor(() => expect(apiModule.api.listAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'people' })));
+    fireEvent.change(screen.getByLabelText('Who'), { target: { value: 'all' } });
+    await waitFor(() => expect(apiModule.api.listAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ source: undefined })));
+  });
 });

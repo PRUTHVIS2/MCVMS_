@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useCameras } from '../../context/CamerasContext';
 import { api } from '../../services/api';
 import type { ActionItem, Zone } from '../../types';
+import { cameraToStartWith, rememberCamera } from '../../utils/lastCamera';
 import { formatScheduleDays } from '../../utils/sentenceGenerator';
 
 export const ZonesRulesManager: React.FC = () => {
@@ -14,7 +15,7 @@ export const ZonesRulesManager: React.FC = () => {
 
   useEffect(() => {
     if (cameras.length > 0 && !selectedCameraId) {
-      setSelectedCameraId(cameras[0].id);
+      setSelectedCameraId(cameraToStartWith(cameras).id);
     }
   }, [cameras, selectedCameraId]);
 
@@ -120,7 +121,10 @@ export const ZonesRulesManager: React.FC = () => {
           <span className="text-xs text-slate-400 shrink-0">Camera:</span>
           <select
             value={selectedCameraId}
-            onChange={(e) => setSelectedCameraId(e.target.value)}
+            onChange={(e) => {
+              setSelectedCameraId(e.target.value);
+              rememberCamera(e.target.value);
+            }}
             className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
           >
             {cameras.map((c) => (

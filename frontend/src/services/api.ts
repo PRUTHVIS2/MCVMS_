@@ -6,11 +6,9 @@ import type {
   Camera,
   CameraFeatures,
   Direction,
-  DryRunResponse,
   EventItem,
   RegisteredActionSpec,
   RulePresetsResponse,
-  SampleClip,
   StreamInfo,
   SystemHealth,
   Resource,
@@ -19,7 +17,7 @@ import type {
   ZoneKind,
   ZoneShape,
 } from '../types';
-import { ApiError, UNAUTHORIZED_EVENT } from './errors';
+import { ApiError, describeError, UNAUTHORIZED_EVENT } from './errors';
 
 const TOKEN_KEY = 'mcvms_token';
 
@@ -64,22 +62,7 @@ class ApiClient {
       if (response.status === 401 && token && !endpoint.startsWith('/auth/')) {
         window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
       }
-      let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-      try {
-        const errorJson = await response.json();
-        if (errorJson.detail) {
-          errorMessage = typeof errorJson.detail === 'string' ? errorJson.detail : JSON.stringify(errorJson.detail);
-        } else if (errorJson.error && errorJson.error.message) {
-          errorMessage = errorJson.error.message;
-        }
-      } catch {
-        // use default status message
-      }
-      // The development server answers 5xx without text when the backend is off.
-      if (response.status >= 500 && errorMessage.startsWith('HTTP ')) {
-        errorMessage = 'The server does not answer. Check that the backend is running.';
-      }
-      throw new ApiError(errorMessage, response.status);
+      throw new ApiError(describeError(response, await response.text().catch(() => '')), response.status);
     }
 
     // Handle 204 No Content
@@ -270,34 +253,6 @@ class ApiClient {
     return this.request<RulePresetsResponse>('/rule-templates');
   }
 
-  public async listSampleClips(): Promise<SampleClip[]> {
-    return this.request<SampleClip[]>('/actions/sample-clips');
-  }
-
-  // Dry-run Simulation
-  public async dryRunAction(
-    actionId: string,
-    params: { clip_id?: string; clip_path?: string; max_frames?: number }
-  ): Promise<DryRunResponse> {
-    return this.request<DryRunResponse>(`/actions/${actionId}/dry-run`, {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
-  }
-
-  public async dryRunDraft(params: {
-    zone_id: string;
-    spec: RegisteredActionSpec;
-    clip_id?: string;
-    clip_path?: string;
-    max_frames?: number;
-  }): Promise<DryRunResponse> {
-    return this.request<DryRunResponse>('/actions/dry-run-draft', {
-      method: 'POST',
-      body: JSON.stringify(params),
-    });
-  }
-
   // Calendar Exemptions
   public async listCalendarExemptions(): Promise<CalendarExemption[]> {
     return this.request<CalendarExemption[]>('/calendar');
@@ -407,9 +362,14 @@ class ApiClient {
     return this.request<any>('/system/config-summary');
   }
 
-  public async listAuditLogs(filters?: { action?: string; limit?: number }): Promise<AuditLogEntry[]> {
+  public async listAuditLogs(filters?: {
+    action?: string;
+    source?: 'people' | 'system';
+    limit?: number;
+  }): Promise<AuditLogEntry[]> {
     const params = new URLSearchParams();
     if (filters?.action) params.append('action', filters.action);
+    if (filters?.source) params.append('source', filters.source);
     if (filters?.limit) params.append('limit', String(filters.limit));
     const qs = params.toString() ? `?${params.toString()}` : '';
     return this.request<AuditLogEntry[]>(`/audit${qs}`);

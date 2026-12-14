@@ -390,9 +390,10 @@ class Clipper:
     def extract_key_frames(
         self,
         clip_path: Path,
-        duration_s: Optional[float] = None
+        duration_s: Optional[float] = None,
+        trigger_s: float | None = None
     ) -> List[str]:
-        """Extract first, anchor/middle, and last keyframes as JPEGs."""
+        """Extract the first picture, the one at `trigger_s` (the middle if unknown) and the last one as JPEGs."""
         if not clip_path.exists():
             return []
 
@@ -407,10 +408,11 @@ class Clipper:
         parent = clip_path.parent
         key_frames = []
 
+        last = max(0.0, round(actual_dur - 0.1, 3))
         timestamps = [
             ("first", 0.0),
-            ("anchor", round(actual_dur / 2.0, 3)),
-            ("last", max(0.0, round(actual_dur - 0.1, 3)))
+            ("anchor", round(actual_dur / 2.0 if trigger_s is None else min(max(0.0, trigger_s), last), 3)),
+            ("last", last)
         ]
 
         for label, t in timestamps:
@@ -475,6 +477,8 @@ class Clipper:
         cut_success = False
         status_reason = ""
         status = "pending"
+        trigger_ts = req.anchor_ts_ms or req.start_ts_ms
+        video_start = win_start  # later than win_start when the beginning was not recorded
 
         # Determine effective retention class per docs/07 section 5
         if req.retention_class is not None:
@@ -516,6 +520,7 @@ class Clipper:
                 win_start = max(base_t, min(win_start, base_t + source_dur_ms))
                 win_end = max(win_start, min(win_end, base_t + source_dur_ms))
 
+            video_start = win_start
             offset_s = max(0.0, (win_start - base_t) / 1000.0)
             if source_dur > 0:
                 offset_s = min(offset_s, source_dur)
@@ -546,6 +551,7 @@ class Clipper:
                 segments = refined_segments
 
                 first_seg_start = segments[0][1]
+                video_start = max(win_start, first_seg_start)
                 latest_seg_end = max(s_end for _, _, s_end in segments)
 
                 # Gap tolerance allows for camera keyframe / GOP interval and timestamp quantization (from config)
@@ -592,7 +598,7 @@ class Clipper:
             measured_dur_s = probe_dur if probe_dur > 0 else duration_s
             sha256 = compute_sha256(final_mp4)
             size_bytes = final_mp4.stat().st_size
-            key_frames = self.extract_key_frames(final_mp4, measured_dur_s)
+            key_frames = self.extract_key_frames(final_mp4, measured_dur_s, (trigger_ts - video_start) / 1000.0)
 
         # Sighting clips no longer exist as a feature, so only event classes have an expiry date.
         expires_at = expiry(eff_retention_class, now_ms, self.retention)
@@ -608,6 +614,7 @@ class Clipper:
             "end_ts": win_end,
             "window_start_ts": win_start,
             "window_end_ts": win_end,
+            "trigger_ts": trigger_ts,
             "duration_s": measured_dur_s,
             "size_bytes": size_bytes,
             "sha256": sha256,
@@ -766,7 +773,9 @@ class Clipper:
         measured_dur_s = probe_dur if probe_dur > 0 else duration_s
         sha256 = compute_sha256(final_mp4)
         size_bytes = final_mp4.stat().st_size
-        key_frames = self.extract_key_frames(final_mp4, measured_dur_s)
+        trigger_ts = sidecar_data.get("trigger_ts")  # missing in sidecars written before 2026-12-14
+        trigger_s = (trigger_ts - max(start_ts, first_seg_start)) / 1000.0 if trigger_ts else None
+        key_frames = self.extract_key_frames(final_mp4, measured_dur_s, trigger_s)
 
         # Update sidecar
         update_sidecar(sidecar_path, {

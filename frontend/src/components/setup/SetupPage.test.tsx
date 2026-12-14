@@ -18,9 +18,6 @@ vi.mock('../../services/api', () => ({
     updateAction: vi.fn(),
     deleteAction: vi.fn(),
     getRuleTemplates: vi.fn(),
-    listSampleClips: vi.fn(),
-    dryRunDraft: vi.fn(),
-    dryRunAction: vi.fn(),
     listCalendarExemptions: vi.fn(),
     createCalendarExemption: vi.fn(),
     deleteCalendarExemption: vi.fn(),
@@ -59,14 +56,6 @@ describe('SetupPage Component', () => {
       presets: {},
     });
     vi.spyOn(apiModule.api, 'listCalendarExemptions').mockResolvedValue([]);
-    vi.spyOn(apiModule.api, 'listSampleClips').mockResolvedValue([
-      {
-        id: 'synth_heavy',
-        name: 'Synthetic: Heavy Truck in Zone',
-        path: 'backend/tests/synthetic/heavy_truck_in_zone.mp4',
-        category: 'synthetic',
-      },
-    ]);
   });
 
   it('renders top navigation tabs and switches between tabs', async () => {
@@ -175,6 +164,34 @@ describe('SetupPage Component', () => {
       );
       expect(screen.getByTestId('status-message')).toBeInTheDocument();
     });
+  });
+
+  it('opens with the camera chosen last, otherwise with the first one that is switched on', () => {
+    sessionStorage.clear();
+    const camera = { features: { vehicles: true, id_check: false }, width: 1, height: 1, fps: 1, status: 'offline' as const };
+    vi.spyOn(CamerasContext, 'useCameras').mockReturnValue({
+      cameras: [{ ...camera, id: 'off', name: 'Off', enabled: false }, { ...camera, id: 'on', name: 'On', enabled: true },
+        { ...camera, id: 'third', name: 'Third', enabled: true }],
+      loading: false, refreshCameras: vi.fn(), getCameraById: vi.fn(),
+    });
+    const first = render(<SetupPage />);
+    expect(screen.getByTestId('select-camera')).toHaveValue('on');
+    fireEvent.change(screen.getByTestId('select-camera'), { target: { value: 'third' } });
+    first.unmount();
+    render(<SetupPage />);
+    expect(screen.getByTestId('select-camera')).toHaveValue('third');
+    sessionStorage.clear();
+  });
+
+  it('refuses a calendar exemption that ends before it starts, in plain words', () => {
+    render(<SetupPage />);
+    fireEvent.click(screen.getByTestId('tab-calendar'));
+    fireEvent.change(screen.getByTestId('input-exemption-label'), { target: { value: 'Holiday' } });
+    fireEvent.change(screen.getByTestId('input-date-from'), { target: { value: '2027-01-10' } });
+    fireEvent.change(screen.getByTestId('input-date-to'), { target: { value: '2027-01-09' } });
+    fireEvent.click(screen.getByTestId('btn-add-exemption'));
+    expect(screen.getByText('The end date is before the start date.')).toBeInTheDocument();
+    expect(apiModule.api.createCalendarExemption).not.toHaveBeenCalled();
   });
 });
 

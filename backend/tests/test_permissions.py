@@ -38,7 +38,6 @@ MATRIX = {
     ("POST", f"{V1}/cameras/{{camera_id}}/zones"): ADMIN, ("GET", f"{V1}/zones/{{zone_id}}"): ADMIN,
     ("PATCH", f"{V1}/zones/{{zone_id}}"): ADMIN, ("DELETE", f"{V1}/zones/{{zone_id}}"): ADMIN,
     ("GET", f"{V1}/zones/{{zone_id}}/actions"): ADMIN, ("POST", f"{V1}/zones/{{zone_id}}/actions"): ADMIN,
-    ("GET", f"{V1}/actions/sample-clips"): ADMIN, ("POST", f"{V1}/actions/dry-run-draft"): ADMIN,
     ("GET", f"{V1}/actions/{{action_id}}"): ADMIN, ("PATCH", f"{V1}/actions/{{action_id}}"): ADMIN,
     ("DELETE", f"{V1}/actions/{{action_id}}"): ADMIN, ("POST", f"{V1}/actions/{{action_id}}/dry-run"): ADMIN,
     ("GET", f"{V1}/rule-templates"): ADMIN,

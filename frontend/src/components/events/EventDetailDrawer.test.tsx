@@ -51,6 +51,31 @@ describe('EventDetailDrawer video', () => {
     expect(pin).toHaveBeenCalledWith('e1', true);
   });
 
+  it('offers false alarm only to owner and admin, and shows a refusal inside the dialog', async () => {
+    const role = vi.spyOn(auth, 'useHasRole').mockReturnValue(false);
+    const { unmount } = show({ status: 'open' });
+    expect(screen.getByText('Acknowledge')).toBeInTheDocument();
+    expect(screen.queryByText('Mark False Alarm')).not.toBeInTheDocument();
+    unmount();
+
+    role.mockReturnValue(true);
+    vi.spyOn(api, 'markFalseAlarm').mockRejectedValue(new Error('Not enough permissions'));
+    show({ status: 'open' });
+    fireEvent.click(screen.getByText('Mark False Alarm'));
+    expect(screen.getByText(/Write a reason/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/reflection/), { target: { value: 'shadow' } });
+    fireEvent.click(screen.getByText('Confirm False Alarm'));
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('Not enough permissions');
+    expect(error.parentElement).toContainElement(screen.getByText('Confirm False Alarm'));
+  });
+
+  it('leaves technical values out of the subject', () => {
+    show({ subject: { cls: 'two_wheeler', track_id: 4711, xyxy: [1.25, 2, 3, 4], foot_point: [5, 6], conf: 0.812 } });
+    expect(screen.getByText('seen as:').nextSibling).toHaveTextContent('two wheeler');
+    expect(screen.getByTestId('event-detail-drawer')).not.toHaveTextContent(/4711|1\.25|0\.812/);
+  });
+
   it('shows vehicle type and heavy as plain words', () => {
     show({ subject: { attributes: { category: { value: 'truck', state: 'known' }, heavy: { value: true, state: 'known' } } } });
     expect(screen.getByText('vehicle type:').nextSibling).toHaveTextContent('truck');

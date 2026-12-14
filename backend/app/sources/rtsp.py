@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 _env_set = False
+# WHY: with several threads FFmpeg holds back one picture per thread. On a PC with 24 threads every picture came 750 ms
+# late (measured 2026-12-14), so the boxes ran behind the live video and events got a late time. One thread decodes a
+# 2592x1944 stream at 20 pictures/s without falling behind. If a larger stream drops frames, 2 costs about 45 ms.
+_DECODER_THREADS = 1
 _STOP_WAIT_S = 3.0  # Longer than the 2.5 s network timeout set below
 
 def _set_rtsp_tcp_env() -> None:
@@ -121,7 +125,7 @@ class RTSPSource:
 
     def _connect_and_read(self) -> None:
         _set_rtsp_tcp_env()
-        cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+        cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, _DECODER_THREADS])
         if not cap.isOpened():
             raise RuntimeError(f"Failed to open stream {self.url}")
 
@@ -135,8 +139,6 @@ class RTSPSource:
 
         self.backoff_idx = 0
         self.last_frame_received_at = self.clock.now_ms() / 1000.0
-        self.online = True
-        self._connected_evt.set()
 
         # Capture stream geometry & frame rate
         try:
@@ -152,6 +154,10 @@ class RTSPSource:
                     self.fps = float(fps)
         except Exception as e:
             logger.warning(f"Could not read stream properties for {self.camera_id or self.url}: {e}")
+
+        # Only now, so that whoever sees the camera online also finds its picture size.
+        self.online = True
+        self._connected_evt.set()
 
         while self.running and not self._stop_event.is_set():
             ret, frame = cap.read()

@@ -3,7 +3,7 @@ import type { EventItem, EventSeverity } from '../../types';
 import { api } from '../../services/api';
 import { formatLocalDateTime } from '../../utils/date';
 import { useHasRole } from '../../context/AuthContext';
-import { getPlateInfo, getSubjectEntries } from '../../utils/plate';
+import { getPlateInfo, getSubjectDetails } from '../../utils/plate';
 
 interface EventDetailDrawerProps {
   event: EventItem | null;
@@ -29,7 +29,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
   const [isFalseAlarmDialogOpen, setIsFalseAlarmDialogOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const canKeepVideo = useHasRole(['owner', 'admin']);
+  const isAdmin = useHasRole(['owner', 'admin']);
 
   if (!event) return null;
 
@@ -90,7 +90,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
   const clipNote = CLIP_NOTES[event.clip_status ?? ''];
   const hasClip = Boolean(event.clip_id) && !clipNote;
   const plate = getPlateInfo(event.subject);
-  const subjectEntries = getSubjectEntries(event.subject);
+  const subjectEntries = getSubjectDetails(event.subject);
 
   // A rule can set its own pre-roll, so the video itself is asked first; the defaults are for events without that.
   const preRollS = event.clip_start_ts
@@ -145,7 +145,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
 
       {/* Body content */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
-        {actionError && (
+        {actionError && !isFalseAlarmDialogOpen && (
           <div className="p-3 bg-red-950/80 border border-red-800 rounded-lg text-xs text-red-200">
             {actionError}
           </div>
@@ -153,7 +153,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
 
         {/* Video Player */}
         <div className="bg-black rounded-xl overflow-hidden border border-slate-800 shadow-inner">
-          <div className="relative aspect-video flex items-center justify-center">
+          <div className="on-video relative aspect-video flex items-center justify-center">
             {hasClip ? (
               <video
                 ref={videoRef}
@@ -205,7 +205,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   ? `Deleted after ${formatLocalDateTime(event.clip_expires_at)}, once the event is acknowledged`
                   : 'No deletion date'}
               </span>
-              {canKeepVideo && (
+              {isAdmin && (
                 <button
                   type="button"
                   disabled={actionLoading}
@@ -301,7 +301,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/50">
                 <dt className="text-slate-400">Zone:</dt>
-                <dd className="text-slate-200 font-medium">{event.zone_name || event.zone_id || 'Global'}</dd>
+                <dd className="text-slate-200 font-medium">{event.zone_name || 'Not known'}</dd>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/50">
                 <dt className="text-slate-400">Confidence:</dt>
@@ -311,7 +311,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               </div>
               <div className="flex justify-between py-1">
                 <dt className="text-slate-400">Status:</dt>
-                <dd className="font-semibold text-slate-200 uppercase text-[11px]">{event.status}</dd>
+                <dd className="font-semibold text-slate-200 uppercase text-[11px]">{event.status.replace(/_/g, ' ')}</dd>
               </div>
             </dl>
           </div>
@@ -324,9 +324,9 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               <dl className="space-y-1.5 text-xs">
                 {subjectEntries.map(([k, v]) => (
                   <div key={k} className="flex justify-between py-1 border-b border-slate-800/50 last:border-0">
-                    <dt className="text-slate-400 capitalize">{k.replace(/_/g, ' ')}:</dt>
+                    <dt className="text-slate-400 capitalize">{k}:</dt>
                     <dd className="text-amber-400 font-mono font-medium">
-                      {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                      {v}
                     </dd>
                   </div>
                 ))}
@@ -346,14 +346,19 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
         <div className="flex items-center space-x-3">
           {event.status === 'open' && (
             <>
-              <button
-                type="button"
-                disabled={actionLoading}
-                onClick={() => setIsFalseAlarmDialogOpen(true)}
-                className="px-4 py-2 bg-red-950 hover:bg-red-900 text-red-300 hover:text-white rounded-lg border border-red-800/80 text-xs font-semibold transition-colors disabled:opacity-50"
-              >
-                Mark False Alarm
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => {
+                    setActionError(null);
+                    setIsFalseAlarmDialogOpen(true);
+                  }}
+                  className="px-4 py-2 bg-red-950 hover:bg-red-900 text-red-300 hover:text-white rounded-lg border border-red-800/80 text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  Mark False Alarm
+                </button>
+              )}
               <button
                 type="button"
                 disabled={actionLoading}
@@ -380,6 +385,11 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
             <p className="text-xs text-slate-400 mb-4 leading-relaxed">
               Please provide a clear reason for marking this event as a false alarm. This feedback will be audited and used to tune future detection accuracy.
             </p>
+            {actionError && (
+              <p role="alert" className="mb-3 p-2.5 bg-red-950/80 border border-red-800 rounded-lg text-xs text-red-200">
+                {actionError}
+              </p>
+            )}
             <form onSubmit={handleMarkFalseAlarm} className="space-y-4">
               <textarea
                 value={falseAlarmReason}
@@ -389,10 +399,16 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 required
                 className="w-full p-3 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
+              {!falseAlarmReason.trim() && (
+                <p className="text-xs text-slate-400">Write a reason to be able to confirm.</p>
+              )}
               <div className="flex justify-end space-x-2">
                 <button
                   type="button"
-                  onClick={() => setIsFalseAlarmDialogOpen(false)}
+                  onClick={() => {
+                    setActionError(null);
+                    setIsFalseAlarmDialogOpen(false);
+                  }}
                   className="px-3.5 py-1.5 text-xs text-slate-400 hover:text-white rounded-lg bg-slate-800"
                 >
                   Cancel
@@ -400,7 +416,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 <button
                   type="submit"
                   disabled={actionLoading || !falseAlarmReason.trim()}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-lg disabled:opacity-50"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-on-solid bg-red-600 hover:bg-red-500 rounded-lg disabled:opacity-50"
                 >
                   Confirm False Alarm
                 </button>

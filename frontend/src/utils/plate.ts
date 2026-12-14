@@ -33,3 +33,20 @@ export function getSubjectEntries(subject?: Record<string, any> | null): [string
     return entries;
   });
 }
+
+/** Fields for programmers: positions in the picture, ids and raw scores. */
+const TECHNICAL_FIELDS = new Set(['track_id', 'xyxy', 'foot_point', 'conf', 'tracks', 'synthetic']);
+
+/** Subject fields for people: plain names, without technical values. */
+export function getSubjectDetails(subject?: Record<string, any> | null): [string, string][] {
+  return getSubjectEntries(subject).flatMap(([key, value]): [string, string][] => {
+    if (TECHNICAL_FIELDS.has(key) || value === null || value === undefined) return [];
+    if (key === 'cls') return [['seen as', String(value).replace(/_/g, ' ')]];
+    if (key === 'attributes') {
+      return Object.entries(value as Record<string, any>)
+        .filter(([, attr]) => attr?.state === 'known')
+        .map(([name, attr]) => [name.replace(/_/g, ' '), String(attr.value)]);
+    }
+    return typeof value === 'object' ? [] : [[key.replace(/_/g, ' '), String(value)]];
+  });
+}

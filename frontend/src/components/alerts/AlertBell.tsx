@@ -26,23 +26,23 @@ export const AlertBell: React.FC = () => {
   const getSeverityBadgeClass = (level: AlertSeverity) => {
     switch (level) {
       case 'critical':
-        return 'bg-red-500 text-white border-red-400';
+        return 'bg-red-500 text-on-solid border-red-400';
       case 'medium':
         return 'bg-amber-500 text-slate-950 font-bold border-amber-400';
       case 'low':
       default:
-        return 'bg-blue-500 text-white border-blue-400';
+        return 'bg-blue-500 text-on-solid border-blue-400';
     }
   };
 
   const getBellBadgeClass = (severity: AlertSeverity | null) => {
     switch (severity) {
       case 'critical':
-        return 'bg-red-600 text-white animate-pulse shadow-red-500/50 shadow-md';
+        return 'bg-red-600 text-on-solid animate-pulse shadow-red-500/50 shadow-md';
       case 'medium':
         return 'bg-amber-500 text-slate-950 font-bold shadow-amber-500/50 shadow-md';
       case 'low':
-        return 'bg-blue-600 text-white';
+        return 'bg-blue-600 text-on-solid';
       default:
         return 'bg-slate-700 text-slate-300';
     }
@@ -149,6 +149,7 @@ export const AlertBell: React.FC = () => {
                   <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-800/60 text-xs">
                     <span className="text-slate-400 text-[11px]">
                       {alert.camera_name || alert.camera_id} {alert.zone_name ? `· ${alert.zone_name}` : ''}
+                      {(alert.count ?? 1) > 1 ? ` · ${alert.count} times` : ''}
                     </span>
                     <button
                       type="button"

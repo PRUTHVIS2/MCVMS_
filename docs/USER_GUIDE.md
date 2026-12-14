@@ -59,9 +59,7 @@ Open **Setup & Rules**, tab **Setup Wizard**.
    - Choose **Special** if you want a rule here, then **Save Special Zone & Build Rule**. A **Normal** zone cannot have
      rules.
 3. **Rule Builder.** Pick something under **Start from** and adjust the sentence. Read the **Summary**: it says in plain
-   words what will happen.
-4. **Dry Run & Arm.** Try the rule on a stored video. This shows when it would have fired and creates no alerts. Then save
-   and arm it.
+   words what will happen. Then click **Save and Arm Rule**, or **Save as Paused** to switch it on later.
 
 What you can start from:
 
@@ -112,6 +110,8 @@ the user is signed in.
 
 ## Every day
 
+The sun or moon button in the top bar switches between light and dark mode. The browser remembers it.
+
 ### Live Wall
 
 Shows all cameras with boxes around what was recognised. Click a camera to enlarge it. Dashed amber zones have rules, dotted
@@ -123,6 +123,7 @@ The Live Wall shows pictures only on the server PC.
 
 - **Acknowledge** when you have looked at it.
 - **Dismiss** (owner and admin) when it was no problem. You must give a reason.
+- A rule that fires again while its alert is open adds to that alert. It then says how many times and since when.
 
 ### Events & Clips
 
@@ -132,7 +133,7 @@ Filter by camera, severity, status, kind and time, or type part of a plate. Clic
   2 seconds late, so start a little earlier;
 - three key pictures;
 - for cars and trucks, the plate picture and the text that was read;
-- **Acknowledge**, **Mark as False Alarm** and **Keep video**.
+- **Acknowledge**; owner and admin also see **Mark False Alarm** and **Keep video**.
 
 How to read a plate:
 
@@ -143,6 +144,12 @@ How to read a plate:
 | Plate unreadable | Nothing reliable was read |
 
 Never decide about a person or a vehicle from the text alone. [RESULTS.md](RESULTS.md) says how often it is wrong.
+
+### Audit log
+
+**Users & Audit > Audit Log Feed** shows who did what: sign-ins, opened videos, acknowledged events, false alarms with their
+reason, and changes to cameras, zones, rules and users. Automatic deletions are hidden at first; to see them, change the
+**What people did** filter.
 
 ## How long videos are kept
 

@@ -11,7 +11,7 @@ import logging
 import os
 import shutil
 import sqlite3
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 import torch
@@ -41,9 +41,10 @@ def get_system_health(
 ):
     """Retrieve runtime system health, camera statuses, disk usage, queue and GPU stats."""
     # 1. Camera statuses
-    cam_rows = db.execute("SELECT id, name, status, width, height, fps, enabled FROM cameras").fetchall()
+    cam_rows = db.execute("SELECT id, name, status, width, height, fps, enabled, features_json FROM cameras").fetchall()
     cameras = [dict(c) for c in cam_rows if current_user.sees_camera(c["id"])]
     for c in cameras:
+        c["features"] = json.loads(c.pop("features_json"))
         runtime = get_runtime(c["id"])
         c["analysis_fps"] = round(runtime.analysis_fps(), 1) if runtime else None
 
@@ -146,6 +147,7 @@ def list_audit_logs(
     db: Annotated[sqlite3.Connection, Depends(get_db)],
     action: str | None = Query(None),
     user_id: str | None = Query(None),
+    source: Literal["people", "system"] | None = Query(None, description="Only what people did, or only the system"),
     limit: int = Query(100, ge=1, le=500)
 ):
     """Retrieve audit log entries (permitted for owner, admin, and incharge users who were granted it)."""
@@ -157,6 +159,10 @@ def list_audit_logs(
     if user_id:
         clauses.append("a.user_id = ?")
         params.append(user_id)
+
+    by_people = "(a.user_id IS NOT NULL OR a.action = 'login_failed')"  # a failed login has no user yet
+    if source:
+        clauses.append(by_people if source == "people" else f"NOT {by_people}")
 
     where_str = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     query = f"""

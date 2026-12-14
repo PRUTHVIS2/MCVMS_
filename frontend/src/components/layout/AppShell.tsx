@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { ErrorBoundary } from './ErrorBoundary';
+import { ThemeToggle } from './ThemeToggle';
 import { AlertBell } from '../alerts/AlertBell';
 import { AlertsPage } from '../alerts/AlertsPage';
 import { EventsPage } from '../events/EventsPage';
@@ -155,8 +156,9 @@ export const AppShell: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Alert Bell + User profile + Logout */}
+        {/* Right: Light/dark + Alert Bell + User profile + Logout */}
         <div className="flex items-center space-x-4">
+          <ThemeToggle />
           {canAccess(user, 'alerts') && (
             <>
               <AlertBell />

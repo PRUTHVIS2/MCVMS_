@@ -18,7 +18,7 @@ export const SetupPage: React.FC = () => {
             Setup &amp; Rules Administration
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Configure camera intelligence, zone boundaries, rule engines, dry-run simulations, and calendar exemptions
+            Configure camera intelligence, zone boundaries, alert rules, and calendar exemptions
           </p>
         </div>
 

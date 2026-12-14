@@ -24,7 +24,7 @@ from app.api.dependencies import require_admin
 from app.attributes.store import AttributeStore
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.core.geometry import denormalize_points
 from app.models.user import UserOut
 from app.pipeline.camera_runtime import reload_camera_rules
@@ -65,21 +65,6 @@ class DryRunRequest(BaseModel):
     clip_id: str | None = None
     clip_path: str | None = None
     max_frames: int | None = 300
-
-
-class DraftDryRunRequest(BaseModel):
-    zone_id: str
-    spec: RegisteredActionSpec
-    clip_id: str | None = None
-    clip_path: str | None = None
-    max_frames: int | None = 300
-
-
-class SampleClipInfo(BaseModel):
-    id: str
-    name: str
-    path: str
-    category: str
 
 
 class DryRunDecision(BaseModel):
@@ -186,6 +171,7 @@ def create_action(
         dt = datetime.datetime.fromisoformat(action_in.valid.until_date).replace(tzinfo=datetime.UTC)
         valid_until_ms = int(dt.timestamp() * 1000)
 
+    begin_write(db)
     try:
         db.execute(
             """
@@ -217,6 +203,7 @@ def create_action(
         raise
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="action_created",
         target=action_id,
@@ -237,96 +224,6 @@ def create_action(
         created_by=current_user.id,
         created_at=now,
         updated_at=now
-    )
-
-
-@router.get("/actions/sample-clips", response_model=list[SampleClipInfo])
-def list_sample_clips(
-    db: Annotated[sqlite3.Connection, Depends(get_db)],
-    current_user: Annotated[UserOut, Depends(require_admin)]
-):
-    """List available sample and stored video clips for dry-run simulation."""
-    workspace_root = Path(__file__).resolve().parent.parent.parent.parent
-    clips_list: list[SampleClipInfo] = []
-
-    # 1. Synthetic clips
-    synth_dir = workspace_root / "backend" / "tests" / "synthetic"
-    if synth_dir.exists():
-        for p in sorted(synth_dir.glob("*.mp4")):
-            clips_list.append(
-                SampleClipInfo(
-                    id=f"synth_{p.stem}",
-                    name=f"Synthetic: {p.stem.replace('_', ' ').title()}",
-                    path=str(p.relative_to(workspace_root)).replace("\\", "/"),
-                    category="synthetic"
-                )
-            )
-
-    # 2. Test data events clips
-    test_events_dir = workspace_root / "test_data" / "events"
-    if test_events_dir.exists():
-        for p in sorted(test_events_dir.glob("*.mp4")):
-            clips_list.append(
-                SampleClipInfo(
-                    id=f"event_{p.stem}",
-                    name=f"Recorded: {p.stem.replace('_', ' ').title()}",
-                    path=str(p.relative_to(workspace_root)).replace("\\", "/"),
-                    category="recorded"
-                )
-            )
-
-    # 3. Database clips
-    try:
-        rows = db.execute("SELECT id, path FROM clips ORDER BY started_at DESC LIMIT 20").fetchall()
-        for r in rows:
-            if r["path"]:
-                cp = Path(r["path"])
-                rel_path = str(cp.relative_to(workspace_root)).replace("\\", "/") if cp.is_relative_to(workspace_root) else str(cp)
-                clips_list.append(
-                    SampleClipInfo(
-                        id=r["id"],
-                        name=f"Clip: {r['id'][:12]}",
-                        path=rel_path,
-                        category="stored"
-                    )
-                )
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"Failed to list database clips: {e}")
-
-    return clips_list
-
-
-@router.post("/actions/dry-run-draft", response_model=DryRunResponse)
-def dry_run_draft_action(
-    req: DraftDryRunRequest,
-    db: Annotated[sqlite3.Connection, Depends(get_db)],
-    current_user: Annotated[UserOut, Depends(require_admin)]
-):
-    """Evaluate a draft registered action spec on a zone without saving it."""
-    zone_row = db.execute("SELECT * FROM zones WHERE id = ?", (req.zone_id,)).fetchone()
-    if not zone_row:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Zone not found")
-
-    if zone_row["kind"] == "normal":
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "zone_not_special", "message": "Dry-run actions require a special zone"}
-        )
-
-    zone_spec = _row_to_zone_spec(zone_row)
-    try:
-        validate_rule_zone_compatibility(req.spec, zone_spec)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
-
-    return _execute_dry_run(
-        zone_row=zone_row,
-        spec=req.spec,
-        action_id="draft_action",
-        clip_id=req.clip_id,
-        clip_path=req.clip_path,
-        max_frames=req.max_frames,
-        db=db
     )
 
 
@@ -399,6 +296,7 @@ def update_action(
         valid_from_ms = row["valid_from"]
         valid_until_ms = row["valid_until"]
 
+    begin_write(db)
     db.execute(
         """
         UPDATE registered_actions
@@ -418,6 +316,7 @@ def update_action(
     )
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="action_updated",
         target=action_id,
@@ -454,6 +353,7 @@ def delete_action(
     zone = db.execute("SELECT camera_id FROM zones WHERE id = ?", (row["zone_id"],)).fetchone()
     camera_id = zone["camera_id"] if zone else None
 
+    begin_write(db)
     # Unlink referencing events to preserve historical records without violating foreign keys
     db.execute("UPDATE events SET action_id = NULL WHERE action_id = ?", (action_id,))
     # Delete any action-scoped calendar exemptions
@@ -462,6 +362,7 @@ def delete_action(
     db.execute("DELETE FROM registered_actions WHERE id = ?", (action_id,))
 
     log_audit(
+        conn=db,
         user_id=current_user.id,
         action="action_deleted",
         target=action_id,

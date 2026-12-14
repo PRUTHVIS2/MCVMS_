@@ -170,63 +170,7 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
       });
     });
 
-    // 6. Mock Sample Clips
-    await page.route('**/api/v1/actions/sample-clips', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            id: 'synth_heavy',
-            name: 'Synthetic: Heavy Truck in Zone',
-            path: 'backend/tests/synthetic/heavy_truck_in_zone.mp4',
-            category: 'synthetic',
-          },
-        ]),
-      });
-    });
-
-    // 7. Mock Dry-run draft & action
-    await page.route('**/api/v1/actions/dry-run-draft', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          action_id: 'draft_action',
-          rule_name: 'No heavy vehicles during restricted hours',
-          total_frames_processed: 120,
-          decisions_count: 3,
-          decisions: [
-            {
-              kind: 'start',
-              track_id: 1,
-              ts_ms: 1793769000400,
-              confidence: 0.88,
-              evidence: { event_id: 'ev_01' },
-              dry_run: true,
-            },
-            {
-              kind: 'update',
-              track_id: 1,
-              ts_ms: 1793769001200,
-              confidence: 0.92,
-              evidence: {},
-              dry_run: true,
-            },
-            {
-              kind: 'end',
-              track_id: 1,
-              ts_ms: 1793769002800,
-              confidence: 0.85,
-              evidence: {},
-              dry_run: true,
-            },
-          ],
-        }),
-      });
-    });
-
-    // 8. Mock Action Creation
+    // 6. Mock Action Creation
     await page.route('**/api/v1/zones/*/actions', async (route) => {
       const body = JSON.parse(route.request().postData() || '{}');
       await route.fulfill({
@@ -309,7 +253,7 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
     await expect(page.getByTestId('wizard-step-3')).not.toBeVisible();
   });
 
-  test('special zone workflow: draw special zone, create heavy-vehicle rule, run dry run, arm rule', async ({ page }) => {
+  test('special zone workflow: draw special zone, create heavy-vehicle rule, arm rule', async ({ page }) => {
     // 1. Login
     await page.goto('/');
     await page.fill('input#username', 'admin');
@@ -342,27 +286,16 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
     await expect(sentence).toContainText("truck or bus stays in 'Loading Bay' for 2 s");
     await expect(sentence).toContainText('Mon-Sat 09:00-17:00');
 
-    // Proceed to Step 4 (Dry Run & Arm)
-    await page.click('button[data-testid="btn-next-step-3"]');
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    // There is no dry run step (removed on request, 2026-12-14)
+    await expect(page.getByText(/dry run/i)).toHaveCount(0);
 
-    // 6. Step 4: Run Dry Run Simulation
-    await expect(page.getByTestId('dry-run-timeline-container')).toBeVisible();
-    await page.click('button[data-testid="btn-run-dry-run"]');
-
-    // Verify simulation results & timeline markers
-    await expect(page.getByTestId('dry-run-results')).toBeVisible();
-    await expect(page.getByText('Dry Run Simulation Report')).toBeVisible();
-    await expect(page.getByTestId('timeline-marker-start')).toBeVisible();
-    await expect(page.getByText(/0 alerts created, 0 database events recorded/i)).toBeVisible();
-
-    // 7. Save and Arm Rule
+    // 6. Save and Arm Rule
     await page.click('button[data-testid="btn-save-and-arm"]');
     await expect(page.getByTestId('status-message')).toBeVisible();
     await expect(page.getByText(/successfully saved & armed \(Active\)/i)).toBeVisible();
   });
 
-  test('special zone workflow: draw special zone, create person rule, run dry run, arm rule', async ({ page }) => {
+  test('special zone workflow: draw special zone, create person rule, arm rule', async ({ page }) => {
     // 1. Login
     await page.goto('/');
     await page.fill('input#username', 'admin');
@@ -399,19 +332,10 @@ test.describe('Setup Wizard E2E Tests (Milestone A)', () => {
     await expect(sentence).toContainText("person stays in 'Restricted Courtyard' for 10 s");
     await expect(sentence).toContainText('Mon-Sat 09:00-17:00');
 
-    // Proceed to Step 4 (Dry Run & Arm)
-    await page.click('button[data-testid="btn-next-step-3"]');
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    // There is no dry run step (removed on request, 2026-12-14)
+    await expect(page.getByText(/dry run/i)).toHaveCount(0);
 
-    // 6. Step 4: Run Dry Run Simulation
-    await expect(page.getByTestId('dry-run-timeline-container')).toBeVisible();
-    await page.click('button[data-testid="btn-run-dry-run"]');
-
-    // Verify simulation results & timeline markers
-    await expect(page.getByTestId('dry-run-results')).toBeVisible();
-    await expect(page.getByText('Dry Run Simulation Report')).toBeVisible();
-
-    // 7. Save and Arm Rule
+    // 6. Save and Arm Rule
     await page.click('button[data-testid="btn-save-and-arm"]');
     await expect(page.getByTestId('status-message')).toBeVisible();
     await expect(page.getByText(/successfully saved & armed \(Active\)/i)).toBeVisible();

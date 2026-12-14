@@ -19,6 +19,7 @@ import ulid
 
 from app.api.ws import manager as ws_manager
 from app.config import config
+from app.core.db import begin_write
 from app.models.user import UserOut
 from app.services.notifier import EmailNotifier, MultiNotifier, Notifier, TelegramNotifier
 
@@ -160,10 +161,10 @@ class AlertService:
             """
             INSERT INTO alerts (
                 id, level, kind, message, target_type, target_id, event_id,
-                status, created_at, expires_at, count
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, 1)
+                status, created_at, first_at, expires_at, count
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 1)
             """,
-            (alert_id, level, kind, message, target_type, target_id, event_id, now, expires_at)
+            (alert_id, level, kind, message, target_type, target_id, event_id, now, now, expires_at)
         )
         db_conn.commit()
 
@@ -177,6 +178,7 @@ class AlertService:
             "event_id": event_id,
             "status": "open",
             "created_at": now,
+            "first_at": now,
             "expires_at": expires_at,
             "ack_by": None,
             "ack_at": None,
@@ -231,7 +233,8 @@ class AlertService:
             try:
                 row = db_conn.execute(
                     """
-                    SELECT e.camera_id, c.name as camera_name, z.name as zone_name
+                    SELECT e.camera_id, c.name as camera_name,
+                           COALESCE(z.name, json_extract(e.evidence_json, '$.zone_name')) AS zone_name
                     FROM events e
                     LEFT JOIN cameras c ON e.camera_id = c.id
                     LEFT JOIN zones z ON e.zone_id = z.id
@@ -308,6 +311,7 @@ class AlertService:
         if not expired_ids:
             return []
 
+        begin_write(db_conn)  # opening the alerts page has only read until now
         for aid in expired_ids:
             db_conn.execute("UPDATE alerts SET status = 'expired' WHERE id = ?", (aid,))
             updated = self.get_alert_by_id(db_conn, aid)

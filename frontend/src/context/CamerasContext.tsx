@@ -50,6 +50,13 @@ export const CamerasProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCameras((prev) =>
         prev.map((c) => (c.id === msg.camera_id ? { ...c, status: msg.status } : c))
       );
+      if (msg.status === 'online') {
+        // The server learns the picture size when a camera comes online.
+        api
+          .getCamera(msg.camera_id)
+          .then((fresh) => setCameras((prev) => prev.map((c) => (c.id === fresh.id ? fresh : c))))
+          .catch(() => {});
+      }
     });
 
     return () => {

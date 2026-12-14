@@ -18,6 +18,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -27,7 +28,7 @@ from app.core.db import get_connection, set_db_path
 from app.core.security import encrypt_url
 from app.plates.voting import PlateVerdict
 from app.plates.worker import PlateResult
-from app.recorder.clipper import Clipper
+from app.recorder.clipper import Clipper, ClipRequest, ClipResult
 from app.rules.engine import Decision
 from app.rules.models import RegisteredActionSpec
 from app.services.alerts import AlertService
@@ -38,6 +39,9 @@ ROOT = Path(__file__).resolve().parents[3]
 W, H, FPS, SECONDS = 1280, 720, 25, 12
 COLOURS = {"truck": (60, 60, 220), "car": (210, 130, 50), "person": (80, 190, 90)}
 MINUTE = 60_000
+# When the drawn box reaches the zone, in seconds of the video: the line is in the middle, the polygon starts earlier.
+REACHES_ZONE_S = {"line_crossing": 6, "presence": 4}
+EVENT_MS = 3000
 
 CAMERAS = {"demo-gate": "DEMO Gate (synthetic)", "demo-yard": "DEMO Yard (synthetic)"}
 ZONES = {
@@ -131,14 +135,14 @@ def seed(folder: Path) -> int:
                 "heavy": {"value": seen_as == "truck", "conf": 1.0, "state": "known"},
             }
             # The alert time is the event time, so the list looks like a normal day.
-            service = EventService(AlertService(), Clipper(), _At(start), plates_available=lambda: True)
+            service = EventService(AlertService(), _DemoClipper(REACHES_ZONE_S[RULES[rule][4]]), _At(start), plates_available=lambda: True)
             common = {"camera_id": cam, "db_conn": conn, "camera_name": CAMERAS[cam], "rule_spec": specs[rule],
                       "source_file": videos[seen_as].resolve()}
             subject = {"cls": seen_as, "track_id": track, "attributes": attributes, "synthetic": True}
             evidence = {"rule_name": RULES[rule][1], "zone_id": zone, "zone_name": zone_name,
                         "template": RULES[rule][4], "severity": RULES[rule][5], "synthetic": True}
             service.handle_decision(Decision("start", rule, track, start, subject, 0.9, evidence), **common)
-            service.handle_decision(Decision("end", rule, track, start + 6000, subject, 0.9, evidence), **common)
+            service.handle_decision(Decision("end", rule, track, start + EVENT_MS, subject, 0.9, evidence), **common)
             if status:
                 verdict = PlateVerdict(status, plate, 0.95 if status == "ok" else 0.5 if plate else 0.0)
                 crop = plate_image(plate) if plate else None
@@ -149,6 +153,17 @@ def seed(folder: Path) -> int:
             video.unlink()
         set_db_path(None)
     return len(EVENTS)
+
+
+class _DemoClipper(Clipper):
+    """Cuts from a drawn video in which the event happens some seconds after the start, so there is a pre-roll."""
+
+    def __init__(self, event_at_s: int) -> None:
+        super().__init__()
+        self._event_at_ms = event_at_s * 1000
+
+    def process_clip_request(self, req: ClipRequest, **options: Any) -> ClipResult:
+        return super().process_clip_request(req, **options, source_start_ms=req.start_ts_ms - self._event_at_ms)
 
 
 class _At(Clock):

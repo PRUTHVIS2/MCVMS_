@@ -6,6 +6,40 @@ import { useAuth } from '../../context/AuthContext';
 import { DEFAULT_ACCESS, RESOURCES } from '../../utils/access';
 import { AccessFields, type AccessValue } from './AccessFields';
 
+/** Filter groups of the audit log; the system writes an entry per clean-up, which would bury everything else. */
+type AuditSource = 'people' | 'system' | 'all';
+
+const AUDIT_ACTIONS: [string, string][] = [
+  ['login_success', 'Signed in'],
+  ['login_failed', 'Sign-in failed'],
+  ['logout', 'Signed out'],
+  ['event_ack', 'Event acknowledged'],
+  ['event_false_alarm', 'Event marked as false alarm'],
+  ['alert_ack', 'Alert acknowledged'],
+  ['alert_dismiss', 'Alert dismissed'],
+  ['view_clip', 'Video opened'],
+  ['pin_clip', 'Video kept'],
+  ['unpin_clip', 'Video deletion allowed'],
+  ['camera_created', 'Camera added'],
+  ['camera_updated', 'Camera changed'],
+  ['camera_deleted', 'Camera deleted'],
+  ['zone_created', 'Zone added'],
+  ['zone_updated', 'Zone changed'],
+  ['zone_deleted', 'Zone deleted'],
+  ['action_created', 'Rule added'],
+  ['action_updated', 'Rule changed'],
+  ['action_deleted', 'Rule deleted'],
+  ['calendar_exemption_created', 'Calendar exemption added'],
+  ['calendar_exemption_deleted', 'Calendar exemption deleted'],
+  ['user_created', 'User added'],
+  ['user_access_changed', 'User access changed'],
+];
+
+const formatDetail = (detail: unknown): string =>
+  Object.entries((detail ?? {}) as Record<string, unknown>)
+    .map(([key, value]) => `${key.replace(/_/g, ' ')}: ${typeof value === 'object' ? JSON.stringify(value) : value}`)
+    .join(', ');
+
 const NEW_USER_ACCESS: AccessValue = { cameras: [], access: DEFAULT_ACCESS };
 
 export const UsersAuditPage: React.FC = () => {
@@ -35,6 +69,7 @@ export const UsersAuditPage: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [actionFilter, setActionFilter] = useState('');
+  const [auditSource, setAuditSource] = useState<AuditSource>('people');
 
   const fetchUsers = async () => {
     setUsersLoading(true);
@@ -59,7 +94,11 @@ export const UsersAuditPage: React.FC = () => {
   const fetchAuditLogs = async () => {
     setAuditLoading(true);
     try {
-      const data = await api.listAuditLogs({ action: actionFilter || undefined, limit: 100 });
+      const data = await api.listAuditLogs({
+        action: actionFilter || undefined,
+        source: auditSource === 'all' ? undefined : auditSource,
+        limit: 100,
+      });
       setAuditLogs(data);
     } catch {
       // ignore
@@ -75,7 +114,7 @@ export const UsersAuditPage: React.FC = () => {
     } else if (activeTab === 'audit') {
       fetchAuditLogs();
     }
-  }, [activeTab, actionFilter]);
+  }, [activeTab, actionFilter, auditSource]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,17 +229,31 @@ export const UsersAuditPage: React.FC = () => {
         {activeTab === 'audit' && (
           <div className="flex items-center space-x-2">
             <select
-              value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              aria-label="Who"
+              value={auditSource}
+              onChange={(e) => {
+                setAuditSource(e.target.value as AuditSource);
+                setActionFilter('');
+              }}
               className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-amber-500"
             >
+              <option value="people">What people did</option>
+              <option value="system">What the system did</option>
+              <option value="all">Everything</option>
+            </select>
+            <select
+              aria-label="Action"
+              value={actionFilter}
+              disabled={auditSource === 'system'}
+              onChange={(e) => setActionFilter(e.target.value)}
+              className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-50"
+            >
               <option value="">All Actions</option>
-              <option value="login_success">login_success</option>
-              <option value="login_failed">login_failed</option>
-              <option value="event_ack">event_ack</option>
-              <option value="event_false_alarm">event_false_alarm</option>
-              <option value="user_created">user_created</option>
-              <option value="user_access_changed">user_access_changed</option>
+              {AUDIT_ACTIONS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
             </select>
             <button
               type="button"
@@ -316,14 +369,14 @@ export const UsersAuditPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-sans text-[10px] font-semibold border border-slate-700">
-                          {log.action}
+                          {AUDIT_ACTIONS.find(([id]) => id === log.action)?.[1] ?? log.action}
                         </span>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap text-slate-300 truncate max-w-xs">
                         {log.target}
                       </td>
                       <td className="px-5 py-3 text-slate-400 max-w-md truncate text-[10px]">
-                        {JSON.stringify(log.detail)}
+                        {formatDetail(log.detail)}
                       </td>
                     </tr>
                   ))}

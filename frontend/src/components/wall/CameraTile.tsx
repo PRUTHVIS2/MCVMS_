@@ -329,7 +329,7 @@ export const CameraTile: React.FC<CameraTileProps> = ({ camera, isFocused = fals
       <div className="relative aspect-video bg-black flex items-center justify-center overflow-hidden">
         {/* Offline / Error placeholder */}
         {camera.status === 'offline' || streamError ? (
-          <div className="flex flex-col items-center justify-center text-slate-500 p-6 text-center select-none">
+          <div className="on-video flex flex-col items-center justify-center text-slate-500 p-6 text-center select-none">
             <div className="w-12 h-12 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center mb-2.5 text-slate-400">
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />

@@ -591,6 +591,28 @@ class RuleEngine:
             "attributes": attrs_dict
         }
 
+    def take_over(self, old: "RuleEngine", now_ms: int) -> list[Decision]:
+        """Continue where the engine before a change of rules stopped.
+
+        Rules that are the same as before keep their running events. Events of changed, paused or deleted rules cannot
+        go on; the returned decisions end them, so that they get their end time and their video.
+        """
+        def unchanged(rule_id: str) -> bool:
+            before = next((r for r in old.rules if r.id == rule_id), None)
+            after = next((r for r in self.rules if r.id == rule_id), None)
+            return (before is not None and before == after
+                    and old.zones.get(before.zone_id) == self.zones.get(after.zone_id))
+
+        kept = {r.id for r in self.rules if unchanged(r.id)}
+        self._track_states = {k: st for k, st in old._track_states.items() if k[0] in kept}
+        self._count_states = {k: st for k, st in old._count_states.items() if k in kept}
+        self._cooldowns = {k: ts for k, ts in old._cooldowns.items() if k[0] in kept}
+        self._recent_events = {k: ts for k, ts in old._recent_events.items() if k in kept}
+        self._prev_foot_points = old._prev_foot_points
+        old._track_states = {k: st for k, st in old._track_states.items() if k[0] not in kept}
+        old._count_states = {k: st for k, st in old._count_states.items() if k not in kept}
+        return old.flush(now_ms)
+
     def flush(self, now_ms: int) -> list[Decision]:
         """End of stream: close any currently open events cleanly."""
         decisions: list[Decision] = []

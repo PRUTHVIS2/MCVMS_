@@ -19,6 +19,7 @@ export const AlertsPage: React.FC = () => {
   const [dismissingAlertId, setDismissingAlertId] = useState<string | null>(null);
   const [dismissReason, setDismissReason] = useState<string>('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchAlerts = async () => {
     setLoading(true);
@@ -61,13 +62,14 @@ export const AlertsPage: React.FC = () => {
   }, [selectedLevel]);
 
   const handleAck = async (alertId: string) => {
+    setActionError(null);
     try {
       await api.ackAlert(alertId);
       setAlerts((prev) =>
         prev.map((a) => (a.id === alertId ? { ...a, status: 'acknowledged' } : a))
       );
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to acknowledge alert');
+      setActionError(err instanceof Error ? err.message : 'Failed to acknowledge alert');
     }
   };
 
@@ -75,6 +77,7 @@ export const AlertsPage: React.FC = () => {
     e.preventDefault();
     if (!dismissingAlertId || !dismissReason.trim()) return;
     setActionLoading(true);
+    setActionError(null);
     try {
       await api.dismissAlert(dismissingAlertId, dismissReason.trim());
       setAlerts((prev) =>
@@ -83,7 +86,7 @@ export const AlertsPage: React.FC = () => {
       setDismissingAlertId(null);
       setDismissReason('');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to dismiss alert');
+      setActionError(err instanceof Error ? err.message : 'Failed to dismiss alert');
     } finally {
       setActionLoading(false);
     }
@@ -170,6 +173,12 @@ export const AlertsPage: React.FC = () => {
         </div>
       </div>
 
+      {actionError && !dismissingAlertId && (
+        <div role="alert" className="p-3 bg-red-950/80 border border-red-800 rounded-lg text-xs text-red-200">
+          {actionError}
+        </div>
+      )}
+
       {/* Alerts Table */}
       <div className="flex-1 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg flex flex-col">
         {loading && alerts.length === 0 ? (
@@ -204,6 +213,11 @@ export const AlertsPage: React.FC = () => {
                   <tr key={al.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="px-4 py-3.5 whitespace-nowrap font-mono text-[11px] text-slate-200">
                       {formatLocalDateTime(al.created_at ?? al.opened_at)}
+                      {(al.count ?? 1) > 1 && (
+                        <span className="block mt-0.5 font-sans text-slate-400">
+                          {al.count} times{al.first_at ? `, first ${formatLocalDateTime(al.first_at)}` : ''}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span
@@ -243,7 +257,10 @@ export const AlertsPage: React.FC = () => {
                       {al.status === 'open' && hasRole(['owner', 'admin']) && (
                         <button
                           type="button"
-                          onClick={() => setDismissingAlertId(al.id)}
+                          onClick={() => {
+                            setActionError(null);
+                            setDismissingAlertId(al.id);
+                          }}
                           className="px-2.5 py-1 bg-red-950 hover:bg-red-900 text-red-300 rounded border border-red-800 text-[11px] font-medium transition-colors"
                         >
                           Dismiss
@@ -266,6 +283,11 @@ export const AlertsPage: React.FC = () => {
             <p className="text-xs text-slate-400 mb-4">
               Enter a reason for dismissing this alert. This will be audited.
             </p>
+            {actionError && (
+              <p role="alert" className="mb-3 p-2.5 bg-red-950/80 border border-red-800 rounded-lg text-xs text-red-200">
+                {actionError}
+              </p>
+            )}
             <form onSubmit={handleDismiss} className="space-y-4">
               <input
                 type="text"
@@ -275,10 +297,16 @@ export const AlertsPage: React.FC = () => {
                 required
                 className="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
+              {!dismissReason.trim() && (
+                <p className="text-xs text-slate-400">Write a reason to be able to confirm.</p>
+              )}
               <div className="flex justify-end space-x-2">
                 <button
                   type="button"
-                  onClick={() => setDismissingAlertId(null)}
+                  onClick={() => {
+                    setActionError(null);
+                    setDismissingAlertId(null);
+                  }}
                   className="px-3.5 py-1.5 text-xs text-slate-400 hover:text-white rounded-lg bg-slate-800"
                 >
                   Cancel
@@ -286,7 +314,7 @@ export const AlertsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={actionLoading || !dismissReason.trim()}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-lg disabled:opacity-50"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-on-solid bg-red-600 hover:bg-red-500 rounded-lg disabled:opacity-50"
                 >
                   Confirm Dismiss
                 </button>

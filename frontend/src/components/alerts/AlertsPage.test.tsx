@@ -104,5 +104,11 @@ describe('AlertsPage Component', () => {
       expect(dismissSpy).toHaveBeenCalledWith('alert_01', 'Scheduled test delivery verified');
     });
   });
+
+  it('shows how often an alert was repeated and since when', async () => {
+    vi.spyOn(apiModule.api, 'listAlerts').mockResolvedValue([{ ...mockAlerts[0], count: 12, first_at: 1793764800000 }]);
+    render(<AlertsPage />);
+    expect(await screen.findByText(/12 times, first .*09:30:00/)).toBeInTheDocument();
+  });
 });
 

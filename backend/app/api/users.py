@@ -16,7 +16,7 @@ from app.api.dependencies import load_user, require_owner
 from app.api.ws import manager as ws_manager
 from app.core.audit import log_audit
 from app.core.clock import Clock
-from app.core.db import get_db
+from app.core.db import begin_write, get_db
 from app.core.security import get_password_hash
 from app.models.user import UserAccessUpdate, UserCreate, UserOut
 
@@ -57,9 +57,11 @@ def create_user(
         raise HTTPException(status_code=409, detail="Username already exists")
 
     user_id = str(ulid.ULID())
+    password_hash = get_password_hash(user_in.password)  # slow on purpose, so before the write starts
+    begin_write(db)
     db.execute(
         "INSERT INTO users (id, username, password_hash, role, active, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (user_id, user_in.username, get_password_hash(user_in.password), user_in.role, 1, Clock().now_ms())
+        (user_id, user_in.username, password_hash, user_in.role, 1, Clock().now_ms())
     )
     detail = {"role": user_in.role}
     if user_in.role == "incharge":
@@ -84,6 +86,7 @@ def update_access(
     if not user.restricted:
         raise HTTPException(status_code=422, detail="Only In-charge users have limited access")
 
+    begin_write(db)
     detail = _store_access(db, user_id, body.cameras, body.access)
     db.commit()
     log_audit(current_user.id, "user_access_changed", user.username, detail)

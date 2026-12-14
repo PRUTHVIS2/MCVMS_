@@ -3,6 +3,7 @@ import { EventsPage } from './EventsPage';
 import type { EventItem } from '../../types';
 import * as apiModule from '../../services/api';
 import { wsService } from '../../services/websocket';
+import * as AuthContext from '../../context/AuthContext';
 import * as CamerasContext from '../../context/CamerasContext';
 
 describe('EventsPage Component', () => {
@@ -116,6 +117,7 @@ describe('EventsPage Component', () => {
   });
 
   it('allows marking an event as a false alarm with required reason', async () => {
+    vi.spyOn(AuthContext, 'useHasRole').mockReturnValue(true); // only owner and admin may do this
     const falseAlarmSpy = vi.spyOn(apiModule.api, 'markFalseAlarm').mockResolvedValue({
       ...mockEvents[0],
       status: 'false_alarm',

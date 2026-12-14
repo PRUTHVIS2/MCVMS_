@@ -317,7 +317,7 @@ class EventService:
     def get_event_by_id(self, db_conn: sqlite3.Connection, event_id: str) -> dict[str, Any] | None:
         """Fetch event by ID with parsed JSON fields, camera_name and zone_name."""
         query = """
-            SELECT e.*, c.name AS camera_name, z.name AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
+            SELECT e.*, c.name AS camera_name, COALESCE(z.name, json_extract(e.evidence_json, '$.zone_name')) AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
                    k.expires_at AS clip_expires_at, k.integrity AS clip_integrity,
                    k.start_ts AS clip_start_ts, k.end_ts AS clip_end_ts
             FROM events e
@@ -403,7 +403,7 @@ class EventService:
 
         where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         query = f"""
-            SELECT e.*, c.name AS camera_name, z.name AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
+            SELECT e.*, c.name AS camera_name, COALESCE(z.name, json_extract(e.evidence_json, '$.zone_name')) AS zone_name, k.status AS clip_status, k.pinned AS clip_pinned,
                    k.expires_at AS clip_expires_at, k.integrity AS clip_integrity,
                    k.start_ts AS clip_start_ts, k.end_ts AS clip_end_ts
             FROM events e

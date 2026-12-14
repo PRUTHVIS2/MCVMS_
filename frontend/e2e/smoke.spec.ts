@@ -450,5 +450,24 @@ test.describe('MCVMS Frontend Smoke Tests (Mocked Backend)', () => {
     await expect(page.getByText('user.login')).toBeVisible();
     await expect(page.getByText(/127\.0\.0\.1/)).toBeVisible();
   });
-});
 
+  test('light mode: switch at the top, kept after a reload, and back', async ({ page }) => {
+    await page.goto('/');
+    await page.fill('input#username', 'admin');
+    await page.fill('input#password', 'adminpass');
+    await page.click('button[type="submit"]');
+
+    const background = () => page.locator('main').evaluate((el) => window.getComputedStyle(el).backgroundColor);
+    const dark = await background();
+
+    await page.getByLabel('Switch to light mode').click();
+    expect(await background()).toBe('rgb(241, 245, 249)');
+
+    await page.reload();
+    await expect(page.getByLabel('Switch to dark mode')).toBeVisible();
+    expect(await background()).toBe('rgb(241, 245, 249)');
+
+    await page.getByLabel('Switch to dark mode').click();
+    expect(await background()).toBe(dark);
+  });
+});
